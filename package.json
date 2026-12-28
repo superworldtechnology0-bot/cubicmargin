@@ -1,28 +1,42 @@
 {
   "name": "cubicmargin",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "build": "vite build",
-    "dev": "vite"
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "test": "node --experimental-strip-types --test tests/*.test.mts",
+    "check": "next typegen && tsc --noEmit"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/superworldtechnology0-bot/cubicmargin.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "module",
-  "bugs": {
-    "url": "https://github.com/superworldtechnology0-bot/cubicmargin/issues"
-  },
-  "homepage": "https://github.com/superworldtechnology0-bot/cubicmargin#readme",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
+    "class-variance-authority": "^0.7.1",
+    "cloudinary": "^2.12.1",
+    "clsx": "^2.1.1",
+    "firebase": "^13.5.1",
     "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "radix-ui": "^1.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "vite": "^8.4.6"
-  }
+    "sharp": "^0.35.6",
+    "tailwind-merge": "^3.7.3",
+    "tw-animate-css": "^1.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  },
+  "type": "module"
 }

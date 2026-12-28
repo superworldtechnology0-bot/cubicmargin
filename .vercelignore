@@ -1,0 +1,7 @@
+.agents
+dist
+*.log
+.env*
+tests
+.firebase
+!.env.example
