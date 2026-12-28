@@ -2,15 +2,12 @@
 
 import os, shutil
 from pathlib import Path
+from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 
 base = os.getenv("APP_URL", "http://localhost:3000")
 root = Path(".data/apex")
 demo = os.getenv("CM_HOSTED_DEMO") == "1"
-
-
-def endpoint(path):
-    return "/api/demo?route=" + path if demo else "/service/" + path
 
 
 with sync_playwright() as driver:
@@ -30,7 +27,13 @@ with sync_playwright() as driver:
         t.get_by_role("tab", name=name, exact=True).click()
 
     def login(key):
-        assert t.request.post(base + endpoint("login"), data={"account": key}).ok
+        page("/login")
+        client = key == "client"
+        t.get_by_role(
+            "button",
+            name="Lone Star Concrete" if client else "Senior Civil QA Engineer",
+        ).click()
+        t.wait_for_url("**/portal" if client else "**/workbench")
 
     def act(name, fn):
         with t.expect_response(
@@ -61,9 +64,7 @@ with sync_playwright() as driver:
     print(
         "Demo form validation passed" if demo else "Marketing and lead capture passed"
     )
-    page("/login")
-    t.get_by_role("button", name="Lone Star Concrete").click()
-    t.wait_for_url("**/portal")
+    login("client")
     t.get_by_text("New Bid Package").click()
     for key, v in [
         ("title", "QA workflow test"),
@@ -72,6 +73,7 @@ with sync_playwright() as driver:
         ("due", "2099-01-01T09:00"),
     ]:
         t.locator("[name=" + key + "]").fill(v)
+    expect(t.locator("select[name=template]")).to_have_value("standard", timeout=20000)
     button("Add documents").click()
     for k, n in [
         ("drawings", "Drawings"),
@@ -124,10 +126,17 @@ with sync_playwright() as driver:
     expect(button("Sign & deliver · 7/8")).to_be_disabled()
     t.get_by_role("checkbox").nth(7).check()
     act("deliver", button("Sign & deliver · 8/8").click)
+    expect(t.get_by_text("Signed by Morgan Ellis", exact=False)).to_be_visible()
     login("client")
     page("/portal/projects/" + id)
     with t.expect_download() as download:
         t.get_by_text("Download ZIP bundle").click()
-    assert download.value.path().stat().st_size > 5000
+    with ZipFile(download.value.path()) as archive:
+        assert set(archive.namelist()) == {
+            "01 Marked Plans.pdf",
+            "02 Client Bid.xlsx",
+            "03 Margin Shield.pdf",
+        }
+        assert archive.testzip() is None
     assert not errors, errors
     print("Schedules, calibration, upload, release and client download passed")

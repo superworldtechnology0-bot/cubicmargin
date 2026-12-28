@@ -36,7 +36,12 @@ export default function Intake() {
   const [stage, set] = useState(1),
     [busy, wait] = useState(false),
     [issue, say] = useState("");
-  const { data } = useData<Template[]>("/templates");
+  const {
+    data,
+    isPending,
+    error: templateError,
+    refetch,
+  } = useData<Template[]>("/templates");
   const router = useRouter();
   return (
     <div className="wrap-app max-w-4xl">
@@ -107,10 +112,19 @@ export default function Intake() {
             </label>
             <label className="sm:col-span-2">
               Client Excel template
-              <select name="template" required>
+              <select
+                name="template"
+                required
+                disabled={isPending}
+                aria-busy={isPending}
+              >
                 {!data?.length && (
                   <option value="">
-                    Ask your engineer to map a template first
+                    {isPending
+                      ? "Loading Excel templates…"
+                      : templateError
+                        ? "Could not load templates"
+                        : "Ask your engineer to map a template first"}
                   </option>
                 )}
                 {data?.map((t) => (
@@ -138,6 +152,18 @@ export default function Intake() {
             <Drop name="addenda" title="Addenda (optional)" />
           </div>
         </div>
+        {templateError && (
+          <p role="alert" className="error">
+            Unable to load your templates.{" "}
+            <button
+              type="button"
+              className="link"
+              onClick={() => void refetch()}
+            >
+              Try again
+            </button>
+          </p>
+        )}
         {issue && (
           <p className="error" role="alert">
             {issue}
@@ -151,7 +177,7 @@ export default function Intake() {
               Back
             </Button>
           )}
-          <Button disabled={busy}>
+          <Button disabled={busy || !data?.length}>
             {stage === 1
               ? "Add documents"
               : busy

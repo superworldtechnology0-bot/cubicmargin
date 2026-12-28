@@ -103,18 +103,29 @@ const endpoint = (path: string) =>
 export const fileUrl = (id: string, key: string) =>
   endpoint("/projects/" + id + "/file/" + key);
 export async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    endpoint(path),
-    body === undefined
-      ? { cache: "no-store" }
-      : body instanceof FormData
-        ? { method: "POST", body }
-        : {
-            method: "POST",
-            body: JSON.stringify(body),
-            headers: { "Content-Type": "application/json" },
-          },
-  );
+  const request = () =>
+    fetch(
+      endpoint(path),
+      body === undefined
+        ? { cache: "no-store" }
+        : body instanceof FormData
+          ? { method: "POST", body }
+          : {
+              method: "POST",
+              body: JSON.stringify(body),
+              headers: { "Content-Type": "application/json" },
+            },
+    );
+  let response = await request();
+  // A concurrent request can reach a different temporary function instance.
+  // The demo rejects it before any changes. Only retry those explicit rejections.
+  if (temporary && path !== "/login") {
+    for (const delay of [250, 500, 1000]) {
+      if (response.status !== 401) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      response = await request();
+    }
+  }
   if (response.status === 401 && path != "/login")
     window.location.replace("/login");
   const data = await response.json().catch(() => null);
@@ -130,6 +141,7 @@ export function useData<T>(path: string, poll = false) {
   return useQuery<T>({
     queryKey: [path],
     queryFn: () => api<T>(path),
+    staleTime: path === "/me" || path === "/tools" ? 60_000 : 0,
     refetchInterval: poll
       ? (q) => {
           const status = (q.state.data as { status?: string } | undefined)
