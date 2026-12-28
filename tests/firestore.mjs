@@ -23,11 +23,16 @@ const a = client("first"),
   b = client("second");
 try {
   const owner = (await signInAnonymously(a.auth)).user.uid;
-  const path = "users/" + owner + "/scenarios/" + crypto.randomUUID();
+  const path =
+    "cubicmarginUsers/" + owner + "/scenarios/" + crypto.randomUUID();
   const record = doc(a.db, path),
     other = doc(b.db, path);
   const denied = { code: "permission-denied" };
   await setDoc(record, { payload: "{}" });
+  await assert.rejects(
+    getDoc(doc(a.db, "users", owner, "scenarios", record.id)),
+    denied,
+  );
   assert.equal((await getDoc(record)).data().payload, "{}");
   await assert.rejects(getDoc(other), denied);
   await signInAnonymously(b.auth);

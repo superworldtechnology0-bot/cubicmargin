@@ -10,7 +10,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
-    "check": "next typegen && tsc --noEmit"
+    "check": "next typegen && tsc --noEmit",
+    "configure": "node --env-file-if-exists=.env.local scripts/firebase-web.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
@@ -33,6 +34,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "google-auth-library": "^10.9.1",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",

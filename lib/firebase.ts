@@ -46,7 +46,8 @@ export const reset = (email: string) => sendPasswordResetEmail(auth, email);
 export const register = (email: string, password: string) =>
   createUserWithEmailAndPassword(auth, email, password);
 export const verify = (user: User) => sendEmailVerification(user);
-const records = (user: User) => collection(db, "users", user.uid, "scenarios");
+const records = (user: User) =>
+  collection(db, "cubicmarginUsers", user.uid, "scenarios");
 export async function list(user: User) {
   const snapshot = await getDocs(records(user));
   return snapshot.docs.flatMap((d) => {
