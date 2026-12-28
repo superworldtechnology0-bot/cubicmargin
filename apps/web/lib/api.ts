@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-export type Person = { role: string; name: string; org: string };
+export type Person = {
+  direct?: boolean;
+  role: string;
+  name: string;
+  org: string;
+};
 export type Template = {
   org: string;
   name: string;
@@ -14,6 +19,8 @@ export type Citation = {
   section: string;
 };
 export type Risk = {
+  impact?: string;
+  description?: string;
   id: string;
   title: string;
   category: string;
@@ -24,6 +31,9 @@ export type Risk = {
   verified: boolean;
 };
 export type Sheet = {
+  id?: string;
+  note?: string;
+  vertical?: string;
   file: string;
   page: number;
   title: string;
@@ -36,6 +46,8 @@ export type Sheet = {
   calibrated: boolean;
 };
 export type Schedule = {
+  verified?: boolean;
+  sheet_id?: string;
   file: string;
   page: number;
   mark: string;
@@ -79,8 +91,9 @@ export type Project = {
   lap?: string;
   waste?: string;
   error?: string;
+  direct?: boolean;
 };
-export type Tools = { clients: string[]; checks: string[] };
+export type Tools = { direct?: boolean; clients: string[]; checks: string[] };
 export const steps = [
   "INTAKE",
   "PROCESSING_AI",

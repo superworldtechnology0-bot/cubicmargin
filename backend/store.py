@@ -1,4 +1,7 @@
 import os, uuid
+
+if os.getenv("APP_ENV") == "production":
+    raise RuntimeError("Production requires apps.engine.database")
 from pathlib import Path
 from contextvars import ContextVar
 from sqlalchemy import JSON, String, select

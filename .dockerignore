@@ -1,0 +1,15 @@
+.git
+.env*
+.venv
+.vercel
+.agents
+.next
+.data
+node_modules
+.ruff_cache
+.pytest_cache
+**/__pycache__
+**/*.pyc
+*.tsbuildinfo
+*.log
+public/pdfjs

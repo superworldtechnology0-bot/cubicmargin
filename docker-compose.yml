@@ -1,0 +1,83 @@
+name: cubicmargin
+x-local: &local
+  build:
+    context: .
+    dockerfile: apps/engine/Dockerfile
+  environment:
+    APP_ENV: demo
+    CM_DATA: /var/lib/cm/scratch
+    CM_NORMALIZED: "1"
+    WEB_ORIGIN: http://localhost:3000
+    AI_PROVIDER: offline
+    CM_SESSION_KEY: ${CM_SESSION_KEY:?Set CM_SESSION_KEY}
+    DATABASE_URL: postgresql+asyncpg://concrete:${CM_PG_PASSWORD}@postgres:5432/cubicmargin
+    REDIS_URL: redis://redis:6379/0
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    AWS_DEFAULT_REGION: us-east-1
+    S3_BUCKET: cubicmargin
+    S3_ENDPOINT: http://minio:9000
+    S3_PUBLIC_ENDPOINT: http://127.0.0.1:9010
+    CM_NOTIFY: qa@example.test
+services:
+  init:
+    <<: *local
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_started}
+    command: ["sh","-c","python -m backend.bootstrap && alembic upgrade head"]
+    restart: on-failure
+  engine:
+    <<: *local
+    ports: ["127.0.0.1:8123:8123"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+  worker:
+    <<: *local
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+    command: ["celery","-A","apps.engine.worker:queue","worker","--concurrency=2","--max-tasks-per-child=10","--loglevel=INFO"]
+  scheduler:
+    <<: *local
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_started}
+    command: ["celery","-A","apps.engine.worker:queue","beat","--schedule=/var/lib/cm/scratch/beat"]
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports: ["3000:3000"]
+    depends_on: [engine]
+  postgres:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:5441:5432"]
+    environment:
+      POSTGRES_USER: concrete
+      POSTGRES_DB: cubicmargin
+      POSTGRES_PASSWORD: ${CM_PG_PASSWORD:?Set CM_PG_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U concrete -d cubicmargin"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6391:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [jobs:/data]
+  minio:
+    image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+    environment:
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:3000
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY}
+    ports: ["127.0.0.1:9010:9000", "127.0.0.1:9011:9001"]
+    volumes: [documents:/bitnami/minio/data]
+volumes:
+  db:
+  jobs:
+  documents:

@@ -19,7 +19,7 @@
     ],
     "allowImportingTsExtensions": true,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./apps/web/*"]
     },
     "allowJs": true
   },

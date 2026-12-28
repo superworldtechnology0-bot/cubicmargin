@@ -4,6 +4,9 @@ import pytest
 
 _test = tempfile.TemporaryDirectory()
 os.environ.update(
+    APP_ENV="demo",
+    CM_NORMALIZED="0",
+    AI_PROVIDER="offline",
     CM_DEMO="1",
     CM_DATA=_test.name,
     DATABASE_URL="sqlite+aiosqlite:///" + str(Path(_test.name) / "test.db"),

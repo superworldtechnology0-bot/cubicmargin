@@ -12,8 +12,11 @@ from .quantities import UNITS
 import re
 
 
-class FormulaOverwriteGuard(ValueError):
+class FormulaOverwriteGuardError(ValueError):
     pass
+
+
+FormulaOverwriteGuard = FormulaOverwriteGuardError
 
 
 def safe(v):

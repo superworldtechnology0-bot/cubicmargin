@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-enabled = not os.getenv("CM_API_URL") and os.getenv("CM_DEMO", "1") == "1"
+enabled = os.getenv("APP_ENV","demo")=="demo" and not os.getenv("CM_API_URL") and os.getenv("CM_DEMO", "1") == "1"
 if enabled:
     # A fresh directory per worker. Use an independent SQLite copy per browser.
     root = Path(tempfile.mkdtemp(prefix="cm-demo-"))

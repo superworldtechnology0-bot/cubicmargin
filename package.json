@@ -9,7 +9,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint app components lib next.config.ts",
+    "lint": "eslint app apps/web next.config.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "api": ".venv/bin/uvicorn backend.main:app --port 8123",
     "test": ".venv/bin/python -m pytest backend/tests -q",

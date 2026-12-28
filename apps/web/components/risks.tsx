@@ -32,6 +32,10 @@ export function Finding({
         {jump && <span className="over self-center">{r.state}</span>}
       </div>
       <h3 className="text-base">{r.title}</h3>
+      {r.description && r.category === "ADDENDUM" && (
+        <p className="mono text-sm">{r.description}</p>
+      )}
+      {r.impact && <p className="muted">{r.impact}</p>}
       {r.citations.map((c, i) => {
         const label = (
           <>

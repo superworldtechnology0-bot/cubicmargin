@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 base = os.getenv("APP_URL", "http://localhost:3000")
 root = Path(".data/apex")
+auth = os.getenv("CM_BROWSER_AUTH")
 demo = os.getenv("CM_HOSTED_DEMO") == "1"
 
 
@@ -29,15 +30,28 @@ with sync_playwright() as driver:
     def login(key):
         page("/login")
         client = key == "client"
-        t.get_by_role(
-            "button",
-            name="Lone Star Concrete" if client else "Senior Civil QA Engineer",
-        ).click()
+        if auth:
+            slug, password = Path(auth).read_text().splitlines()
+            t.locator("input[name=organization]").fill(slug)
+            t.locator("input[name=account]").fill(
+                ("client_user" if client else "qa_engineer") + "@" + slug + ".example"
+            )
+            t.locator("input[name=password]").fill(password)
+            button("Sign in").click()
+        else:
+            t.get_by_role(
+                "button",
+                name="Lone Star Concrete" if client else "Senior Civil QA Engineer",
+            ).click()
         t.wait_for_url("**/portal" if client else "**/workbench")
 
     def act(name, fn):
         with t.expect_response(
-            lambda r: "/action/" + name in r.url or "%2Faction%2F" + name in r.url
+            lambda r: (
+                (name == "deliver" and r.url.endswith("/deliver"))
+                or "/action/" + name in r.url
+                or "%2Faction%2F" + name in r.url
+            )
         ) as response:
             fn()
         assert response.value.ok, response.value.text()
@@ -48,22 +62,25 @@ with sync_playwright() as driver:
     expect(t.get_by_text("785.50 CY", exact=True)).to_be_visible()
     tab("Bluebeam & QA")
     tab("Margin Shield")
-    for field, val in [
-        ("name", "Test estimator"),
-        ("company", "QA Sample"),
-        ("email", "qa@example.test"),
-        ("due", "2099-01-01"),
-        ("software", "Bluebeam"),
-    ]:
-        t.locator("input[name=" + field + "]").fill(val)
-    t.locator("[name=bids]").select_option(index=1)
-    button("Request 48-Hour Bid Test").click()
-    expect(
-        t.get_by_text("Demo form validated" if demo else "Bid test requested")
-    ).to_be_visible()
-    print(
-        "Demo form validation passed" if demo else "Marketing and lead capture passed"
-    )
+    if not auth:
+        for field, val in [
+            ("name", "Test estimator"),
+            ("company", "QA Sample"),
+            ("email", "qa@example.test"),
+            ("due", "2099-01-01"),
+            ("software", "Bluebeam"),
+        ]:
+            t.locator("input[name=" + field + "]").fill(val)
+        t.locator("[name=bids]").select_option(index=1)
+        button("Request 48-Hour Bid Test").click()
+        expect(
+            t.get_by_text("Demo form validated" if demo else "Bid test requested")
+        ).to_be_visible()
+        print(
+            "Demo form validation passed"
+            if demo
+            else "Marketing and lead capture passed"
+        )
     login("client")
     t.get_by_text("New Bid Package").click()
     for key, v in [
@@ -73,7 +90,7 @@ with sync_playwright() as driver:
         ("due", "2099-01-01T09:00"),
     ]:
         t.locator("[name=" + key + "]").fill(v)
-    expect(t.locator("select[name=template]")).to_have_value("standard", timeout=20000)
+    expect(button("Add documents")).to_be_enabled(timeout=20000)
     button("Add documents").click()
     for k, n in [
         ("drawings", "Drawings"),
@@ -89,7 +106,7 @@ with sync_playwright() as driver:
     page("/workbench/projects/" + id)
     expect(t.get_by_text("Sheet index")).to_be_visible(timeout=45000)
     t.wait_for_function('document.querySelector("canvas")?.width > 400')
-    for width in (375, 1440):
+    for width in (375, 768, 1440):
         t.set_viewport_size({"width": width, "height": 960})
         t.wait_for_function("document.body.scrollWidth === innerWidth")
         t.wait_for_function(
@@ -103,6 +120,9 @@ with sync_playwright() as driver:
         act("risk", lambda i=i: button("Approve").nth(i).click())
     tab("Schedules")
     expect(t.get_by_text("2.07 CY", exact=False).first).to_be_visible()
+    if auth:
+        for _ in range(3):
+            act("schedule", button("Verify schedule row").first.click)
     tab("Sheets")
     for i in range(6):
         if i == 4:
@@ -117,6 +137,8 @@ with sync_playwright() as driver:
     tab("Bluebeam & Excel")
     t.locator("input[name=marked]").set_input_files(root / "Marked Plans.pdf")
     t.locator("input[name=export]").set_input_files(root / "Bluebeam.csv")
+    if auth:
+        t.locator("input[name=waste]").fill("0")
     act("upload", button("Upload & recalculate").click)
     act("compile", button("Compile Deliverables").click)
     expect(t.get_by_text("8-point QA sign-off")).to_be_visible()
@@ -126,7 +148,12 @@ with sync_playwright() as driver:
     expect(button("Sign & deliver · 7/8")).to_be_disabled()
     t.get_by_role("checkbox").nth(7).check()
     act("deliver", button("Sign & deliver · 8/8").click)
-    expect(t.get_by_text("Signed by Morgan Ellis", exact=False)).to_be_visible()
+    expect(
+        t.get_by_text(
+            "Signed by Civil Reviewer" if auth else "Signed by Morgan Ellis",
+            exact=False,
+        )
+    ).to_be_visible()
     login("client")
     page("/portal/projects/" + id)
     with t.expect_download() as download:

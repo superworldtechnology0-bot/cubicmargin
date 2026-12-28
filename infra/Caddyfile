@@ -1,0 +1,17 @@
+api.cubicmargin.com {
+    encode zstd gzip
+    request_body {
+        max_size 2MB
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+    reverse_proxy engine:8123 {
+        transport http {
+            response_header_timeout 5m
+        }
+    }
+}

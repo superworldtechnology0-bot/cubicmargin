@@ -1,0 +1,50 @@
+name: cubicmargin-live
+x-service: &service
+  build:
+    context: .
+    dockerfile: apps/engine/Dockerfile
+  env_file: ${CM_ENGINE_ENV:-.env.production}
+  environment:
+    APP_ENV: production
+    CM_DEMO: "0"
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /var/lib/cm/scratch:uid=10001,gid=10001,mode=0700,size=2147483648
+    - /tmp:uid=10001,gid=10001,mode=0700,size=134217728
+services:
+  migrate:
+    <<: *service
+    command: ["alembic","upgrade","head"]
+    restart: "no"
+  engine:
+    <<: *service
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://localhost:8123/health')"]
+      interval: 30s
+      timeout: 8s
+      retries: 4
+  worker:
+    <<: *service
+    command: ["celery","-A","apps.engine.worker:queue","worker","--concurrency=2","--max-tasks-per-child=10","--loglevel=INFO"]
+    depends_on:
+      engine: {condition: service_healthy}
+  scheduler:
+    <<: *service
+    command: ["celery","-A","apps.engine.worker:queue","beat","--schedule=/var/lib/cm/scratch/beat"]
+    depends_on:
+      engine: {condition: service_healthy}
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80","443:443","443:443/udp"]
+    volumes: ["./infra/Caddyfile:/etc/caddy/Caddyfile:ro","certs:/data","config:/config"]
+    depends_on:
+      engine: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  certs:
+  config:

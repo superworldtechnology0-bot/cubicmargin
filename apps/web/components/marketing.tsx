@@ -98,6 +98,33 @@ const sample = [
     "01 10 00 · p. 18",
   ],
 ];
+function DraftRfi({ index }: { index: number }) {
+  const [state, change] = useState("Copy draft RFI");
+  const rfi = [
+    "Please confirm whether the drawings or Section 03 30 00 governs slab strength and vapor barrier requirements.",
+    "Please confirm the limits of the revised dock slab and any changes to reinforcing steel.",
+    "Please confirm mockup acceptance criteria and the date liquidated damages begin.",
+  ][index];
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="link cursor-pointer">Draft RFI</summary>
+      <p className="mt-2">{rfi}</p>
+      <button
+        className="link mt-1"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(rfi);
+            change("Copied");
+          } catch {
+            change("Select and copy the text above");
+          }
+        }}
+      >
+        {state}
+      </button>
+    </details>
+  );
+}
 export function Preview() {
   return (
     <div className="paper" id="shield">
@@ -152,6 +179,7 @@ export function Preview() {
               <div>
                 <strong className="font-semibold">{title}</strong>
                 <p className="muted mt-1">{text}</p>
+                <DraftRfi index={i} />
               </div>
               <code className="text-[13px] text-primary md:text-right">
                 {ref}

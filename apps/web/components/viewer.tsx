@@ -44,7 +44,7 @@ export function Viewer({
       );
       if (disposed) return;
       pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
-      const task = pdfjs.getDocument({ url, withCredentials: true });
+      const task = pdfjs.getDocument({ url, withCredentials: false });
       cleanup = () => {
         void task.destroy();
       };

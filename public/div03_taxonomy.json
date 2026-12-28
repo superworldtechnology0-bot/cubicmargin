@@ -1,0 +1,15 @@
+{
+ "columns":["Subject","Measurement","Unit","Sheet","Thickness","Bar"],
+ "examples":[
+  {"Subject":"DIV03 | SOG | 6IN","Unit":"SF","maps":"SOG_CY"},
+  {"Subject":"DIV03 | WF | WF-1","Unit":"LF","maps":"FOOTING_CY + WF_SFCA"},
+  {"Subject":"DIV03 | SF | F-1","Unit":"EA","maps":"FOOTING_CY + WF_SFCA"},
+  {"Subject":"DIV03 | WALL | 12IN | H10FT","Unit":"LF","maps":"WALL_CY + WALL_SFCA"},
+  {"Subject":"DIV03 | PIER | P-1","Unit":"EA","maps":"PIER_CY + PIER_SFCA"},
+  {"Subject":"DIV03 | CURB | 6X18","Unit":"LF","maps":"CURB_CY"},
+  {"Subject":"DIV03 | EDGE_FORM | 6IN","Unit":"LF","maps":"EDGE_SFCA"},
+  {"Subject":"DIV03 | GRADE_BEAM | GB-1","Unit":"LF","maps":"GRADE_BEAM_CY + WF_SFCA"},
+  {"Subject":"DIV03 | REBAR | #5","Unit":"LF","maps":"REBAR_LBS or REBAR_TONS"}
+ ],
+ "notes":["Sheet must match an in-scope drawing.","Match schedule marks exactly. Curb dimensions are inches.","Use gross quantities only once. Set the relevant waste or lap allowance to zero if included in the export."]
+}

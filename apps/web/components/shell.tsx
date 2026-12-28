@@ -1,4 +1,5 @@
 "use client";
+import { Loading } from "@/components/loading";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {error.message}
       </p>
     );
-  if (!data) return <p className="wrap-app muted">Opening workspace…</p>;
+  if (!data) return <Loading />;
   const client = data.role === "CLIENT_USER";
   if (qa === client)
     return (
@@ -173,7 +174,7 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
       {error ? (
         <p className="error">{error.message}</p>
       ) : !rows ? (
-        "Loading bids…"
+        <Loading label="Loading bids…" />
       ) : !rows.length ? (
         <p className="panel">No bids in this view.</p>
       ) : (

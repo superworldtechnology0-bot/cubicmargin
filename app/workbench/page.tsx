@@ -1,4 +1,1 @@
-import { Dashboard } from "@/components/shell";
-export default function Queue() {
-  return <Dashboard qa />;
-}
+export { default } from "@/app/workbench/page";

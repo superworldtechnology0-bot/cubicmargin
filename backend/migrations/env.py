@@ -1,12 +1,20 @@
-import asyncio
+import asyncio, os
 from alembic import context
-from backend.store import Base, engine, URL
+from apps.engine.models import Base
+from apps.engine.config import postgres
+
+db_url = os.environ.get("DATABASE_URL_UNPOOLED")
+if not db_url:
+    if os.getenv("APP_ENV") == "production":
+        raise RuntimeError("DATABASE_URL_UNPOOLED required for migrations")
+    db_url = os.environ["DATABASE_URL"]
+engine = postgres(db_url)
 
 
 def run(connection=None):
     opts = dict(connection=connection, target_metadata=Base.metadata)
     if not connection:
-        opts.update(url=URL, literal_binds=True)
+        opts.update(url=engine.url, literal_binds=True)
     context.configure(**opts)
     with context.begin_transaction():
         context.run_migrations()

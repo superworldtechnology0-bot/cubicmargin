@@ -1,1 +1,1 @@
-export { Shell as default } from "@/components/shell";
+export { default } from "@/app/workbench/layout";

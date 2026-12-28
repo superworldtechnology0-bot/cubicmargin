@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://cubicmargin.com"],
+    "AllowedMethods": ["GET", "HEAD", "PUT"],
+    "AllowedHeaders": ["Content-Type", "Range", "If-Range", "If-None-Match"],
+    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+    "MaxAgeSeconds": 600
+  }
+]

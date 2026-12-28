@@ -1,4 +1,1 @@
-import { Dashboard } from "@/components/shell";
-export default function Bids() {
-  return <Dashboard />;
-}
+export { default } from "@/app/portal/page";
