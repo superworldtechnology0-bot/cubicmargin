@@ -1,28 +1,32 @@
-from decimal import Decimal as D
-from pathlib import Path
-from io import BytesIO
 import json
-import pytest, httpx, fitz
+from decimal import Decimal as D
+from io import BytesIO
+from pathlib import Path
+
+import fitz
+import httpx
+import pytest
 from PIL import Image
+
 from apps.engine import ai
+from apps.engine.bluebeam import rollup
 from apps.engine.config import validate
 from apps.engine.imperial import (
-    parse_imperial_to_feet,
     ImperialParseError,
-    measure,
     longitudinal,
     mat_grid,
-    slab_edge,
+    measure,
+    parse_imperial_to_feet,
     slab,
+    slab_edge,
 )
-from apps.engine.bluebeam import rollup
 from apps.engine.models import Base
-from backend.documents import assess, chunks, analyze
 from backend.compiler import (
     FormulaOverwriteGuardError,
-    validate as validate_cells,
     workbook,
 )
+from backend.compiler import validate as validate_cells
+from backend.documents import analyze, assess, chunks
 from backend.fixtures import template
 
 
@@ -224,3 +228,112 @@ def test_default_allowances():
     assert r["totals"]["SOG_CY"] == "105.00"
     assert r["totals"]["PIER_CY"] == "103.00"
     assert r["totals"]["REBAR_LBS"] == "7481.60"
+
+
+def test_scanned_schedule_on_later_sheet(monkeypatch):
+    import base64
+
+    from backend.documents import _schedule_regions
+
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    im = BytesIO()
+    Image.new("RGB", (30, 30), "white").save(im, "PNG")
+    with fitz.open() as doc:
+        first = doc.new_page()
+        first.insert_text(
+            (25, 30), "S1.01 Foundation plan Scale: 1/8 in Date: 3/15/2026"
+        )
+        p = doc.new_page(width=612, height=792)
+        p.insert_image(p.rect, stream=im.getvalue())
+        pdf = doc.tobytes()
+
+    calls = []
+
+    def read_image(text, model, image):
+        calls.append(model)
+        with Image.open(BytesIO(base64.b64decode(image))) as preview:
+            if model == ai.TitleBlock:
+                assert round(preview.info["dpi"][0]) == 260
+                result = ai.TitleBlock(
+                    number="", title="", discipline="", scale="", revision_date=""
+                )
+                if preview.height > preview.width:
+                    result = ai.TitleBlock(
+                        number="S3.05",
+                        title="Footing schedules",
+                        discipline="S",
+                        scale="1/8 in",
+                        revision_date="02/01/26",
+                    )
+            elif model == ai.Layout:
+                box = ai.Region(left=100, top=100, right=500, bottom=300)
+                result = ai.Layout(regions=[box, box])
+            else:
+                assert model == ai.Table and round(preview.info["dpi"][0]) == 300
+                result = ai.Table(
+                    rows=[
+                        ai.ScheduleRow(
+                            mark="F-1",
+                            shape="Spread footing",
+                            length="6'",
+                            width="3'",
+                            depth='18"',
+                            rebar="#4 EW",
+                        )
+                    ]
+                )
+        return result, 40, 10
+
+    monkeypatch.setattr(ai, "request", read_image)
+    metrics = {}
+    pages, sheets, rows = analyze(
+        pdf, dict(kind="drawings", id="f"), lambda b: "object", metrics
+    )
+    assert not pages["2"] and sheets[1]["number"] == "S3.05"
+    assert sheets[1]["routing"] == "SCHEDULES" and not sheets[1]["calibrated"]
+    assert calls == [ai.TitleBlock, ai.TitleBlock, ai.Layout, ai.Table]
+    assert len(rows) == 1 and rows[0]["page"] == 2
+    assert rows[0]["unit"]["net"] == "1.00"
+    assert metrics["input_tokens"] == 160
+    monkeypatch.setattr(
+        ai,
+        "request",
+        lambda *args: (
+            ai.Layout(regions=[ai.Region(left=100, top=0, right=1100, bottom=500)]),
+            1,
+            1,
+        ),
+    )
+    with fitz.open(stream=pdf, filetype="pdf") as doc:
+        with pytest.raises(ValueError, match="region"):
+            list(_schedule_regions(doc[1], metrics))
+
+
+def test_audit_tabs_show_grounding_and_impact():
+    from backend.compiler import compile_excel
+    from backend.fixtures import CSV, MAPPING
+
+    with pytest.raises(ValueError, match="XFD"):
+        validate_cells(workbook(template()), {"SOG_CY": "XFE20"}, "Concrete")
+    risk = dict(
+        severity="HIGH",
+        title="Slab revision",
+        state="approved",
+        description="Before 5 in. After 6 in.",
+        impact="Confirm added scope",
+        rfi="=source text",
+        citations=[dict(file="a", section="S1.01", page=5, quote="Revised slab")],
+    )
+    raw = compile_excel(
+        template(),
+        MAPPING,
+        "Concrete",
+        rollup(CSV),
+        [risk],
+        [dict(id="a", name="Addendum 01.pdf")],
+    )
+    audit = workbook(raw)["CM_Spec_Risk_Log"]
+    assert "p. 5" in audit["C2"].value and audit["D2"].data_type == "s"
+    assert (
+        audit["E2"].value == risk["description"] and audit["F2"].value == risk["impact"]
+    )

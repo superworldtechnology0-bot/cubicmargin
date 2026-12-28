@@ -1,12 +1,17 @@
+import base64
+import os
+import re
+import unicodedata
+import uuid
 from io import BytesIO
-import re, os, uuid
-import fitz, pdfplumber
-from apps.engine import ai
-from apps.engine.imperial import measure
-import base64, unicodedata
-from pydantic import BaseModel, Field
 from typing import Literal
 
+import fitz
+import pdfplumber
+from pydantic import BaseModel, Field
+
+from apps.engine import ai
+from apps.engine.imperial import measure
 
 HEADER = re.compile(r"(?im)^(?:\s*SECTION\s+)?(\d\d)\s+(\d\d)\s+(\d\d)\b")
 
@@ -62,6 +67,54 @@ def verify(citation, pages):
     return bool(p and quote and section and quote in clean(p) and found)
 
 
+def _vision(raw, model, metrics):
+    # Retain the original high-DPI evidence for QA. Bound the model input independently.
+    if (
+        len(raw) > 3_500_000
+        or max(int.from_bytes(raw[i : i + 4], "big") for i in (16, 20)) > 7500
+    ):
+        from PIL import Image
+
+        with Image.open(BytesIO(raw)) as im:
+            im.thumbnail((3000, 3000))
+            im = im.convert("L")
+            while True:
+                buf = BytesIO()
+                im.save(buf, format="PNG")
+                raw = buf.getvalue()
+                if len(raw) <= 3_500_000:
+                    break
+                im.thumbnail((im.width * 3 // 4, im.height * 3 // 4))
+    result, n, m = ai.request("", model, base64.b64encode(raw).decode())
+    ai.record(metrics, n, m)
+    return result
+
+
+def _schedule_regions(page, metrics):
+    # A scanned sheet can have no native table edges at all.
+    rect = page.rect
+    factor = 1650 / max(rect.width, rect.height)
+    pix = page.get_pixmap(matrix=fitz.Matrix(factor, factor))
+    try:
+        layout = _vision(pix.tobytes("png"), ai.Layout, metrics)
+    finally:
+        del pix
+    if len(layout.regions) > 30:
+        raise ValueError("Too many schedule regions on one sheet")
+    seen = set()
+    for r in layout.regions:
+        if not (0 <= r.left < r.right <= 1000 and 0 <= r.top < r.bottom <= 1000):
+            raise ValueError("Invalid schedule region")
+        box = (r.left, r.top, r.right, r.bottom)
+        if box in seen:
+            continue
+        seen.add(box)
+        yield tuple(
+            v * (rect.width if i % 2 == 0 else rect.height) / 1000
+            for i, v in enumerate(box)
+        )
+
+
 def analyze(data, doc, put, metrics=None):
     pages = {}
     sheets = []
@@ -81,13 +134,17 @@ def analyze(data, doc, put, metrics=None):
                 continue
             rect = page.rect
 
-            def crop(area, dpi=260):
+            live = (
+                metrics is not None and os.getenv("AI_PROVIDER", "offline") != "offline"
+            )
+
+            def render(area, dpi=260, source=page):
                 clip = fitz.Rect(*area) & rect
-                if clip.width * clip.height > 1700000:
+                if clip.is_empty or clip.width * clip.height > 1700000:
                     raise ValueError("Crop area exceeds review limits")
-                pix = page.get_pixmap(dpi=dpi, clip=clip)
+                pix = source.get_pixmap(dpi=dpi, clip=clip)
                 try:
-                    return put(pix.tobytes("png"))
+                    return pix.tobytes("png")
                 finally:
                     del pix
 
@@ -119,6 +176,12 @@ def analyze(data, doc, put, metrics=None):
                 thumbnail = put(thumb.tobytes("png"))
             finally:
                 del thumb
+            block = render(
+                [rect.width * 0.45, rect.height * 0.82, rect.width, rect.height]
+            )
+            vertical = None
+            if not (scale and code):
+                vertical = render([rect.width * 0.87, 0, rect.width, rect.height])
             sheet = {
                 "file": doc["id"],
                 "page": number,
@@ -131,9 +194,7 @@ def analyze(data, doc, put, metrics=None):
                 if native
                 else "RASTER",
                 "thumb": thumbnail,
-                "vertical": crop([rect.width * 0.87, 0, rect.width, rect.height])
-                if not (scale and code)
-                else None,
+                "vertical": put(vertical) if vertical else None,
                 "discipline": code[0][0] if code else "Review",
                 "date": date[1] if date else None,
                 "routing": "SCHEDULES"
@@ -144,10 +205,31 @@ def analyze(data, doc, put, metrics=None):
                 "relevant": True,
                 "calibrated": False,
                 "split": split,
-                "block": crop(
-                    [rect.width * 0.45, rect.height * 0.82, rect.width, rect.height]
-                ),
+                "block": put(block),
             }
+            if live and (vertical or has_image or not date):
+                fields = {}
+                for raw in (block, vertical):
+                    if not raw:
+                        continue
+                    title = _vision(raw, ai.TitleBlock, metrics)
+                    for field, value in title.model_dump().items():
+                        if value.strip():
+                            fields.setdefault(field, value.strip()[:200])
+                    if all(k in fields for k in ("number", "title", "scale")):
+                        break
+                if "revision_date" in fields:
+                    fields["date"] = fields.pop("revision_date")
+                sheet.update(fields)
+                heading = sheet["title"].upper()
+                if "SCHEDULE" in heading:
+                    sheet["routing"] = "SCHEDULES"
+                elif "STRUCTURAL" in heading and "NOTES" in heading:
+                    sheet["routing"] = "GENERAL STRUCTURAL NOTES"
+                if metrics is not None:
+                    metrics[sheet["routing"]] = metrics.get(sheet["routing"], 0) + 1
+                del raw
+            del block, vertical
             sheets.append(sheet)
             if re.search("schedule", text, re.I):
                 with pdfplumber.open(
@@ -159,7 +241,7 @@ def analyze(data, doc, put, metrics=None):
                             k in rows[0] for k in ["Mark", "Length", "Width", "Depth"]
                         ):
                             continue
-                        img = crop(table.bbox, 300)
+                        img = put(render(table.bbox, 300))
                         for row in rows[1:]:
                             cells = dict(zip(rows[0], row))
                             mark = cells.get("Mark") or ""
@@ -187,19 +269,21 @@ def analyze(data, doc, put, metrics=None):
                                 }
                             )
             if (
-                metrics is not None
-                and os.getenv("AI_PROVIDER", "offline") != "offline"
-                and (sheet["routing"] == "SCHEDULES" or (not native and index == 0))
+                live
+                and (sheet["routing"] == "SCHEDULES" or has_image or not native)
                 and not any(row["page"] == number for row in schedules)
             ):
-                for region in page.find_tables().tables:
-                    pix = page.get_pixmap(dpi=300, clip=region.bbox)
-                    raw = pix.tobytes("png")
-                    del pix
-                    table, n, m = ai.request(
-                        "", ai.Table, base64.b64encode(raw).decode()
-                    )
-                    ai.record(metrics, n, m)
+                regions = (
+                    [] if not native else [t.bbox for t in page.find_tables().tables]
+                )
+                if not regions or has_image:
+                    detected = list(_schedule_regions(page, metrics))
+                    regions = detected or regions
+                for bbox in regions:
+                    raw = render(bbox, 300)
+                    table = _vision(raw, ai.Table, metrics)
+                    if not table.rows:
+                        continue
                     img = put(raw)
                     for row in table.rows:
                         schedules.append(
@@ -218,7 +302,7 @@ def analyze(data, doc, put, metrics=None):
                         )
                     except ValueError as exc:
                         row["warning"] = str(exc)
-            del page
+            del render, page
     return pages, sheets, schedules
 
 
@@ -280,7 +364,7 @@ def extract(docs, pages, metrics=None):
             for line in text.splitlines():
                 if not line.strip():
                     continue
-                if d["kind"] == "specs" and (header := HEADER.search(line)):
+                if d["kind"] == "specs" and HEADER.search(line):
                     sec = re.search(r"\b(?:0[0137]|31)\s+\d\d\s+\d\d\b", line)
                 c = {
                     "file": d["id"],

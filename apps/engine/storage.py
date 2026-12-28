@@ -7,6 +7,7 @@ import tempfile
 import uuid
 from functools import lru_cache
 from pathlib import Path
+from zipfile import ZipFile
 
 import boto3
 import fitz
@@ -166,3 +167,28 @@ def confirm(org, file):
         if head(org, dest)["ContentLength"] != file.file_size_bytes:
             raise ValueError("Storage copy validation failed")
     return dest, digest, pages
+
+
+def put_bundle(org, pid, entries):
+    """Stream already-compressed deliverables through a private seekable ZIP."""
+    with tempfile.TemporaryFile(dir=os.getenv("CM_SCRATCH")) as out:
+        with ZipFile(out, "w") as archive:
+            for name, file in entries:
+                digest = hashlib.sha256()
+                with (
+                    contextlib.closing(
+                        client().get_object(**scoped(org, file.r2_key))["Body"]
+                    ) as source,
+                    archive.open(name, "w") as target,
+                ):
+                    for chunk in source.iter_chunks(1024 * 1024):
+                        digest.update(chunk)
+                        target.write(chunk)
+                if digest.hexdigest() != file.sha256_hash:
+                    raise ValueError("File integrity check failed")
+        size = out.tell()
+        out.seek(0)
+        checksum = hashlib.file_digest(out, "sha256").hexdigest()
+        out.seek(0)
+        key = put(org, pid, out, "zip")
+        return key, size, checksum

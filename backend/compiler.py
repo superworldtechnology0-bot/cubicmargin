@@ -1,15 +1,18 @@
-from openpyxl import load_workbook
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
-from reportlab.pdfgen.canvas import Canvas
-from reportlab.lib.colors import HexColor
-from reportlab.lib.utils import simpleSplit
-from reportlab.lib.pagesizes import landscape, letter
-from io import BytesIO
-from zipfile import ZipFile, ZIP_DEFLATED, BadZipFile
-from decimal import Decimal
-from .quantities import UNITS
 import re
+from decimal import Decimal
+from io import BytesIO
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+
+from openpyxl import load_workbook
+from openpyxl.cell.cell import MergedCell
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.utils import simpleSplit
+from reportlab.pdfgen.canvas import Canvas
+
+from .quantities import UNITS
 
 
 class FormulaOverwriteGuardError(ValueError):
@@ -59,6 +62,10 @@ def validate(w, mapping, sheet):
         if key not in UNITS or not re.fullmatch("[A-Z]{1,3}[1-9][0-9]{0,6}", ref):
             raise ValueError("Invalid mapping or cell")
         cell = w[sheet][ref]
+        if cell.column > 16384 or isinstance(cell, MergedCell):
+            raise ValueError(
+                "Choose a writable Excel cell within columns A through XFD"
+            )
         if cell.data_type == "f" or str(cell.value).startswith("="):
             raise FormulaOverwriteGuard(
                 f"{ref} contains a live formula. Select an input cell."
@@ -100,9 +107,23 @@ def compile_excel(raw, mapping, sheet, roll, risks, docs):
         (
             "CM_Spec_Risk_Log",
             [
-                ["Severity", "Finding", "Source & quote", "Draft RFI"],
+                [
+                    "Severity",
+                    "Finding",
+                    "Source & quote",
+                    "Draft RFI",
+                    "Requirement or revision",
+                    "Cost impact",
+                ],
                 *[
-                    [r["severity"], r["title"], cite(c, docs), r["rfi"]]
+                    [
+                        r["severity"],
+                        r["title"],
+                        cite(c, docs),
+                        r["rfi"],
+                        r.get("description", ""),
+                        r.get("impact", ""),
+                    ]
                     for r in verified(risks)
                     for c in r["citations"]
                 ],
@@ -118,7 +139,19 @@ def compile_excel(raw, mapping, sheet, roll, risks, docs):
             c.fill = PatternFill("solid", fgColor="1D4ED8")
             c.font = Font(color="FFFFFF", bold=True)
         s.freeze_panes = "A2"
-        for i, width in enumerate([22, 46, 90, 65], 1):
+        s.auto_filter.ref = s.dimensions
+        s.sheet_view.showGridLines = False
+        s.row_dimensions[1].height = 23
+        if name == "CM_Spec_Risk_Log":
+            wrap = Alignment(vertical="top", wrap_text=True)
+            for row in s.iter_rows(min_row=2):
+                s.row_dimensions[row[0].row].height = 75
+                for cell in row:
+                    cell.alignment = wrap
+            widths = [16, 46, 75, 55, 42, 40]
+        else:
+            widths = [22, 32, 18, 14]
+        for i, width in enumerate(widths, 1):
             s.column_dimensions[get_column_letter(i)].width = width
     out = BytesIO()
     w.save(out)

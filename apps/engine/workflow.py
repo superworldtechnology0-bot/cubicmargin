@@ -9,7 +9,7 @@ from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import delete
 
-from backend.compiler import bundle, compile_excel, report
+from backend.compiler import compile_excel, report
 from backend.documents import Risk, assess, verify
 
 from . import storage as store
@@ -376,7 +376,13 @@ async def output(db, p, u, key, raw):
             f.current = False
     await db.flush()
     ext = name.split(".")[-1]
-    loc = await asyncio.to_thread(store.put, p.organization_id, p.id, raw, ext)
+    if key == "bundle":
+        loc, size, digest = await asyncio.to_thread(
+            store.put_bundle, p.organization_id, p.id, raw
+        )
+    else:
+        loc = await asyncio.to_thread(store.put, p.organization_id, p.id, raw, ext)
+        size, digest = len(raw), hashlib.sha256(raw).hexdigest()
     return add(
         db,
         ProjectFile,
@@ -385,8 +391,8 @@ async def output(db, p, u, key, raw):
         original_filename=name,
         upload_status="UPLOADED",
         r2_key=loc,
-        file_size_bytes=len(raw),
-        sha256_hash=hashlib.sha256(raw).hexdigest(),
+        file_size_bytes=size,
+        sha256_hash=digest,
         uploaded_by_user_id=u.id,
         current=True,
         content_type=store.MIME[ext],
@@ -513,15 +519,12 @@ async def deliver(db, p, u, checks, grid, notes):
     pdf = report(
         content, f"Verified by {u.full_name}   /   {grid}   /   8 of 8 checks complete"
     )
-    await output(db, p, u, "report", pdf)
-    packed = {OUTPUTS["report"][1]: pdf}
-    for key in ("marked", "excel"):
-        cat, name = OUTPUTS[key]
-        f = original(rows, cat)
-        packed[name] = await asyncio.to_thread(store.get, p.organization_id, f.r2_key)
-        if hashlib.sha256(packed[name]).hexdigest() != f.sha256_hash:
-            raise ValueError("File integrity check failed")
-    await output(db, p, u, "bundle", await asyncio.to_thread(bundle, packed))
+    final_report = await output(db, p, u, "report", pdf)
+    entries = [
+        (OUTPUTS[k][1], original(rows, OUTPUTS[k][0])) for k in ("marked", "excel")
+    ]
+    entries.append((OUTPUTS["report"][1], final_report))
+    await output(db, p, u, "bundle", entries)
     for l in lines:
         l.qa_verified = True
     add(
