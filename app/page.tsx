@@ -1,183 +1,420 @@
-import Link from "next/link";
-import {
-  ArrowRight,
-  Check,
-  CirclePlay,
-  Box,
-  Scale,
-  ChartNoAxesCombined,
-  Layers,
-  PackageOpen,
-  SlidersHorizontal,
-  ChartColumnIncreasing,
-} from "lucide-react";
+import { links } from "@/lib/nav";
+import { Nav, LeadForm, Preview } from "@/components/marketing";
 import { Button } from "@/components/ui/button";
-import { Parcel } from "@/components/parcel";
-import { Demo } from "@/components/demo";
 import {
   Accordion,
-  AccordionItem,
   AccordionContent,
+  AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-const features = [
-  {
-    icon: Scale,
-    title: "Billable weight",
-    text: "See what the carrier bills.",
-  },
-  {
-    icon: ChartNoAxesCombined,
-    title: "Profit per order",
-    text: "Include fees and packaging.",
-  },
-  { icon: Layers, title: "Box comparison", text: "Find the better fit." },
-];
+import { Logo } from "@/components/logo";
+import {
+  ArrowRight,
+  FileSpreadsheet,
+  Layers,
+  ShieldCheck,
+  ScanEye,
+  Ruler,
+  Ban,
+  LockKeyhole,
+  FileCheck2,
+  UploadCloud,
+  FileSearch,
+  Signature,
+} from "lucide-react";
+const files = [
+  [
+    Layers,
+    "Bluebeam-ready marked-up PDF",
+    "Color-coded scope, measured extents, and sheet-by-sheet annotations your estimating team can inspect in Revu.",
+  ],
+  [
+    FileSpreadsheet,
+    "Your Excel bid workbook",
+    "Audited quantities go directly into your input cells. Existing formulas and your own labor and material rates stay in place.",
+  ],
+  [
+    ShieldCheck,
+    "1-page Spec & Addendum Risk Log",
+    "Margin Shield flags buried requirements, drawing conflicts, and revisions with exact citations and draft RFIs.",
+  ],
+] as const;
 const steps = [
-  {
-    icon: PackageOpen,
-    title: "Measure your parcel",
-    text: "Enter the outside dimensions of your packed box and its weight. Choose inches and pounds or centimeters and kilograms.",
-  },
-  {
-    icon: SlidersHorizontal,
-    title: "Add your costs",
-    text: "Enter your carrier’s divisor and rate, then add your product cost, packaging and selling fees.",
-  },
-  {
-    icon: ChartColumnIncreasing,
-    title: "Compare your options",
-    text: "Check your profit and target price. Save a second box or rate to see which one leaves more money in each order.",
-  },
-];
+  [
+    UploadCloud,
+    "Upload your bid package",
+    "Send drawings, specs, addenda, and your workbook.",
+  ],
+  [
+    FileSearch,
+    "Index sheets & audit specs",
+    "AI drafts a sheet index and Margin Shield findings for review.",
+  ],
+  [
+    Ruler,
+    "Measure in Bluebeam",
+    "Engineers calibrate plans and run deterministic imperial math.",
+  ],
+  [
+    Signature,
+    "Sign off & deliver",
+    "A named engineer completes all eight checks before 48-hour delivery.",
+  ],
+] as const;
 const faq = [
   [
-    "How is billable weight calculated?",
-    "We multiply the three dimensions and divide by the carrier’s dimensional weight divisor. We round both dimensional and actual weight up to whole units, then use the higher value. Some carriers round dimensions first, so enter the measurements your carrier uses.",
+    "Do you price my concrete or labor?",
+    "No. We deliver audited quantities. You control every unit cost, labor rate, and markup in your own workbook.",
   ],
   [
-    "What DIM divisor should I use?",
-    "Check your shipping contract. The examples use 139 in³/lb or 5,000 cm³/kg. Different carriers, services and rate agreements can use other values.",
+    "How do you verify scale and imperial quantities?",
+    "Our engineers check plan dimensions against a known grid in Bluebeam Revu. Deterministic calculations convert measurements to CY, SF, SFCA, LF, LBS and TONS.",
   ],
   [
-    "Are these live carrier rates?",
-    "No. CubicMargin estimates shipping using your base charge plus a rate per billable pound or kilogram. Include applicable surcharges in the base charge and verify the final quote with your carrier.",
+    "What if an addendum arrives just before bid day?",
+    "Send the revision and your deadline immediately. We flag changes in the risk log and confirm timing with you. Retainers include addendum updates.",
   ],
   [
-    "What goes into the profit margin?",
-    "We subtract the product, packaging, shipping and percentage selling fee from the sale price, then divide the profit by the sale price. Include any shipping you collect in the sale price. Taxes and overhead are excluded unless you add them to your costs.",
+    "Who reviews my takeoff?",
+    "A named civil QA engineer checks the measurements, source citations, Excel formulas, and RFIs before signing the deliverables.",
   ],
   [
-    "Where are my calculations saved?",
-    "Guest scenarios stay in this browser until you remove them or clear site data. Export a CSV to keep a copy. On deployments with account sync enabled, sign in to save new scenarios across devices.",
+    "How do you handle NDAs and data security?",
+    "We can execute an NDA before intake. Project files are private. AI processing requires confirmed zero-data-retention terms and no training on client data. Use synthetic documents only in the demo.",
+  ],
+];
+const comparison = [
+  [
+    "Pricing & lock-in",
+    "Per project",
+    "Software subscription",
+    "Annual commitment",
+    "$250 test, then monthly",
+  ],
+  [
+    "Spec & addendum auditing",
+    "Varies by provider",
+    "Estimator review",
+    "Plan dependent",
+    "Page citations & draft RFIs",
+  ],
+  [
+    "Excel template fit",
+    "Standard exports",
+    "Manual transfer",
+    "Integration dependent",
+    "Your live formulas preserved",
+  ],
+  [
+    "Imperial QA accuracy",
+    "Review varies",
+    "Self-verified",
+    "AI + reviewer",
+    "8 checks, named engineer",
   ],
 ];
 export default function Home() {
   return (
-    <div className="bg-white">
-      <div className="hero">
-        <section className="wrap grid items-center pt-14 pb-9 md:min-h-[530px] md:grid-cols-[53%_47%] md:py-14 lg:min-h-[600px] xl:py-[68px]">
-          <div className="relative z-10">
-            <span className="kicker rounded-full border border-[#d1dfff] bg-[#eef4ff] px-3 py-1.5 text-[11px] tracking-[.1em]">
-              <Box size={15} strokeWidth={2.2} /> Shipping margin calculator
-            </span>
-            <h1 className="mt-6">
-              Know your margin
-              <br />
-              <span className="text-primary">before you ship.</span>
-            </h1>
-            <p className="mt-6 max-w-[500px] text-[17px] leading-[1.6] tracking-[-.014em] text-muted-foreground md:pr-5 lg:text-xl">
-              See how box size, shipping rates, and selling fees affect your
-              profit on every order.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button
-                asChild
-                className="h-[52px] gap-3 rounded-[10px] font-semibold shadow-[0_5px_12px_#224fea25] sm:text-base sm:has-[>svg]:px-6"
-              >
-                <Link href="/calculator">
-                  Calculate margin <ArrowRight className="size-5" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="h-[52px] rounded-[10px] font-semibold sm:text-base sm:has-[>svg]:px-5"
-              >
-                <Link href="#demo">
-                  <CirclePlay className="size-5" />
-                  Try demo
-                </Link>
-              </Button>
-            </div>
-            <div className="mt-5 flex items-center gap-2 text-[13px] text-muted-foreground">
-              <Check size={16} className="text-primary" strokeWidth={2.6} />
-              Free to use
-              <span className="mx-1 size-[3px] rounded-full bg-slate-400" />
-              No sign-up required
-            </div>
-          </div>
-          <Parcel />
-        </section>
-      </div>
-      <div className="border-y">
-        <div className="wrap grid gap-6 py-8 md:grid-cols-3 md:gap-0 md:divide-x md:py-10">
-          {features.map(({ icon: Icon, title, text }) => (
-            <div
-              key={title}
-              className="flex items-center gap-4 md:justify-center md:px-3"
-            >
-              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-primary">
-                <Icon size={25} />
-              </span>
-              <div>
-                <h2 className="text-lg tracking-[-.025em]">{title}</h2>
-                <p className="sub mt-1">{text}</p>
+    <div className="market bg-white">
+      <Nav />
+      <main>
+        <div className="hero">
+          <div className="wrap grid items-center relative lg:grid-cols-[54%_46%] pt-12 lg:py-[68px]">
+            <div className="z-10">
+              <div className="eyebrow flex items-center gap-3 text-[10px] sm:text-xs">
+                <span className="h-[2px] w-6 bg-primary" />
+                <span>
+                  <code>CSI DIVISION 03</code> <span className="mx-1">•</span>{" "}
+                  Commercial Concrete Pre-Construction
+                </span>
+              </div>
+              <h1>
+                Audited Concrete
+                <br />
+                Takeoffs &amp; Spec Risk
+                <br />
+                Audits in <span className="text-primary">48 Hours.</span>
+              </h1>
+              <p>
+                Send your commercial plan set, spec book, and addenda. Get back
+                Bluebeam-ready marked-up plans, verified imperial quantities
+                mapped into your exact Excel bid template, and a 1-page Spec
+                &amp; Addendum Risk Log—signed off by a senior civil QA
+                engineer. Month-to-month. Zero annual lock-in.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button
+                  asChild
+                  className="h-[52px] w-full sm:w-auto text-[15px] has-[>svg]:px-5"
+                >
+                  <a href="#request">
+                    Run a 48-Hour Live Bid Test
+                    <ArrowRight className="size-[18px]" />
+                  </a>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-[52px] w-full sm:w-auto border-slate-300 has-[>svg]:px-4"
+                >
+                  <a href="#shield">
+                    <ScanEye className="size-[18px] text-primary" />
+                    Inspect Sample Deliverable Bundle
+                  </a>
+                </Button>
               </div>
             </div>
-          ))}
+            <div className="lg:absolute lg:w-[50%] lg:-right-[1.7%] max-lg:mx-auto max-lg:mt-7 max-lg:max-w-[550px]">
+              <img
+                alt="Structural axonometric drawing of a concrete frame with spread footings, columns, slabs and reinforcing bars"
+                width={670}
+                height={590}
+                src="/structure.svg"
+                className="w-full"
+              />
+            </div>
+          </div>
         </div>
-      </div>
-      <section className="wrap py-20 md:py-28" id="demo">
-        <Demo />
-      </section>
-      <section className="bg-[#f6f9ff] py-20" id="how">
-        <div className="wrap">
-          <h2 className="heading">How it works</h2>
-          <div className="mt-10 grid gap-9 md:grid-cols-3">
-            {steps.map(({ title, text, icon: Icon }, i) => (
-              <div key={title}>
-                <Icon className="mb-5 text-primary" size={32} />
-                <h3 className="text-xl">
-                  <span className="mr-2 text-primary">0{i + 1}</span>
-                  {title}
-                </h3>
-                <p className="sub mt-3 max-w-sm text-base">{text}</p>
+        <div className="border-y bg-white">
+          <div className="wrap grid grid-cols-2 py-6 gap-y-5 lg:grid-cols-4 lg:divide-x">
+            {(
+              [
+                [
+                  Ruler,
+                  <>
+                    100% Imperial Units{" "}
+                    <code className="text-xs">(CY / SFCA / LBS)</code>
+                  </>,
+                ],
+                [Ban, "Zero Fake Pricing"],
+                [FileCheck2, "Your Excel Formulas Intact"],
+                [LockKeyhole, "NDA & Zero-Data-Retention"],
+              ] as const
+            ).map(([Icon, t], i) => (
+              <div
+                key={i}
+                className="side px-2 lg:justify-center font-medium text-xs md:text-[15px]"
+              >
+                <Icon className="text-primary size-5" />
+                <span>{t}</span>
               </div>
             ))}
           </div>
         </div>
-      </section>
-      <section
-        className="wrap grid gap-8 py-20 md:grid-cols-[2fr_3fr]"
-        id="faq"
-      >
-        <h2 className="heading">
-          Frequently asked
-          <br />
-          questions
-        </h2>
-        <Accordion type="single" collapsible>
-          {faq.map(([q, a]) => (
-            <AccordionItem key={q} value={q}>
-              <AccordionTrigger className="text-base font-semibold">
-                {q}
-              </AccordionTrigger>
-              <AccordionContent className="sub text-base">{a}</AccordionContent>
-            </AccordionItem>
+        <div className="bg-slate-50 border-b">
+          <div className="wrap py-12">
+            <div className="between mb-5">
+              <h2 className="!text-[28px] !m-0">Inspect a sample bid</h2>
+              <span className="over">
+                Dallas, TX &nbsp; / &nbsp; Division 03
+              </span>
+            </div>
+            <Preview />
+          </div>
+        </div>
+        <section className="wrap" id="deliverables">
+          <span className="eyebrow">Deliverables</span>
+          <h2>One bid. Three verified files.</h2>
+          <div className="grid gap-5 md:grid-cols-3">
+            {files.map(([I, t, p], i) => (
+              <article className="panel md:p-7" key={t}>
+                <div className="between text-primary">
+                  <I size={30} />
+                  <code>0{i + 1}</code>
+                </div>
+                <h3 className="mt-7 mb-3 text-xl">{t}</h3>
+                <p className="muted text-base">{p}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <div className="bg-slate-50 border-y">
+          <section className="wrap" id="how">
+            <span className="eyebrow">How it works</span>
+            <h2>From plan set to signed bid package</h2>
+            <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
+              {steps.map(([I, t, p], i) => (
+                <article key={t} className="border-t border-blue-200 pt-6">
+                  <div className="side text-primary">
+                    <I />
+                    <code>0{i + 1}</code>
+                  </div>
+                  <h3 className="mt-5 mb-2">{t}</h3>
+                  <p className="muted">{p}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-16 table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>CSI Division 03 scope</th>
+                    <th>Measurement basis</th>
+                    <th>Units</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    [
+                      "Foundations & substructure",
+                      "Footings, walls, piers",
+                      "CY / LF",
+                    ],
+                    [
+                      "Slabs & flatwork",
+                      "Slabs on grade, dock thickening",
+                      "CY / SF",
+                    ],
+                    [
+                      "Formwork & vapor barriers",
+                      "Contact and coverage areas",
+                      "SFCA / SF",
+                    ],
+                    [
+                      "ASTM reinforcing steel",
+                      "#3–#11 bars and lap splices",
+                      "LBS / TONS",
+                    ],
+                  ].map((r) => (
+                    <tr key={r[0]}>
+                      {r.map((c) => (
+                        <td key={c}>{c}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <section className="wrap" id="compare">
+          <span className="eyebrow">Compare</span>
+          <h2>Built for the Middle Ground</h2>
+          <div className="table-scroll">
+            <table className="min-w-[900px]">
+              <thead>
+                <tr>
+                  {[
+                    "Approach",
+                    "Cheap Offshore Shops",
+                    "Self-Serve AI Tools (Togal/STACK)",
+                    "Annual AI+QA Platforms (Beam AI)",
+                    "CubicMargin",
+                  ].map((t) => (
+                    <th className="last:bg-primary last:text-white" key={t}>
+                      {t}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {comparison.map((r) => (
+                  <tr key={r[0]}>
+                    {r.map((c) => (
+                      <td
+                        className="font-sans! last:bg-blue-50 last:text-blue-800 last:font-semibold"
+                        key={c}
+                      >
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted mt-4">
+            Illustrative comparison. Terms and review processes vary by provider
+            and plan.
+          </p>
+        </section>
+        <div className="bg-slate-50 border-y">
+          <section className="wrap" id="pricing">
+            <div className="text-center">
+              <span className="eyebrow">Pricing</span>
+              <h2>Start with a live bid.</h2>
+            </div>
+            <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
+              {["48-Hour Live Bid Test", "Dedicated Monthly Retainer"].map(
+                (t, i) => (
+                  <article className="panel p-8 last:border-blue-200" key={t}>
+                    <h3>{t}</h3>
+                    <div className="text-[30px] font-semibold my-5 tracking-tight">
+                      {i ? "$2,800 – $4,200 / mo" : "$250"}
+                    </div>
+                    <p className="muted mb-6 min-h-12">
+                      {i
+                        ? "Month-to-month, addendum updates included, zero annual lock-in."
+                        : "Credited 100% toward Month 1. Try all three deliverables on your next commercial bid."}
+                    </p>
+                    <Button asChild className="w-full">
+                      <a href="#request">
+                        {i ? "Discuss a retainer" : "Start 48-Hr Bid Test"}{" "}
+                        <ArrowRight />
+                      </a>
+                    </Button>
+                  </article>
+                ),
+              )}
+            </div>
+            <p className="muted text-center mt-7">
+              Built for US commercial concrete subcontractors bidding 5+
+              commercial jobs/month.
+            </p>
+          </section>
+        </div>
+        <section id="faq" className="wrap grid md:grid-cols-[2fr_3fr] gap-6">
+          <div>
+            <span className="eyebrow">FAQ</span>
+            <h2>Estimator questions</h2>
+          </div>
+          <Accordion type="single" collapsible>
+            {faq.map(([q, a]) => (
+              <AccordionItem value={q} key={q}>
+                <AccordionTrigger className="text-base font-semibold">
+                  {q}
+                </AccordionTrigger>
+                <AccordionContent className="muted text-base">
+                  {a}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </section>
+        <div className="bg-blue-50">
+          <section
+            id="request"
+            className="wrap grid gap-8 items-center lg:grid-cols-[2fr_3fr]"
+          >
+            <div>
+              <span className="eyebrow">Live bid test</span>
+              <h2>Bring your next concrete bid.</h2>
+              <p className="text-slate-600">
+                Tell us about your estimating workflow and the deadline you need
+                to meet.
+              </p>
+            </div>
+            <LeadForm />
+          </section>
+        </div>
+      </main>
+      <footer className="wrap py-10 between">
+        <div>
+          <Logo />
+          <p className="muted mt-3">
+            US commercial concrete pre-construction
+            <br />
+            NDA available · Zero AI training on your data
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-4 text-sm">
+          {links.map(([t, u]) => (
+            <a key={t} href={u}>
+              {t}
+            </a>
           ))}
-        </Accordion>
-      </section>
+        </div>
+      </footer>
     </div>
   );
 }

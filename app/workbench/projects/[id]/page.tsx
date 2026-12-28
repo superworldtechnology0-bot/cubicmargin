@@ -1,0 +1,826 @@
+"use client";
+import { useState } from "react";
+import { useParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  ArrowLeft,
+  Plus,
+  Lock,
+  FileCheck2,
+  Download,
+} from "lucide-react";
+import {
+  api,
+  Project,
+  Sheet,
+  Schedule,
+  Risk,
+  Template,
+  Tools,
+  Person,
+  message,
+  fileUrl,
+  useData,
+} from "@/lib/api";
+import { Viewer, Position } from "@/components/viewer";
+import { Finding } from "@/components/risks";
+import { Badge } from "@/components/shell";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+type Action = (
+  verb: string,
+  data: FormData | Record<string, unknown>,
+) => Promise<boolean>;
+type Props = { p: Project; act: Action; jump: (pos: Position) => void };
+function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
+  const [edit, set] = useState(s);
+  const locked = p.status === "DELIVERED";
+  return (
+    <div className="panel stack gap-3">
+      <div className="between">
+        <button onClick={() => jump(s)} className="link mono text-sm">
+          {s.number} · p. {s.page}
+        </button>
+        <span className={"tag " + (s.type === "RASTER" ? "warn" : "")}>
+          {s.type}
+        </span>
+        <a
+          href={fileUrl(p.id, s.split)}
+          target="_blank"
+          className="link text-xs"
+        >
+          <Download size={14} />
+          Sheet PDF
+        </a>
+      </div>
+      {s.type === "RASTER" && (
+        <img
+          src={fileUrl(p.id, s.block)}
+          alt="Sheet title block"
+          className="w-full border"
+        />
+      )}
+      <fieldset
+        disabled={locked}
+        className="grid grid-cols-2 gap-2 sm:grid-cols-[.8fr_1.45fr_1fr]"
+      >
+        {(["number", "title", "scale"] as const).map((k, n) => (
+          <label key={k}>
+            {["Sheet #", "Title", "Scale"][n]}
+            <input
+              className={n === 1 ? "" : "mono"}
+              value={edit[k]}
+              onChange={(e) => set({ ...edit, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+      </fieldset>
+      <div className="between">
+        {(["relevant", "calibrated"] as const).map((k, n) => (
+          <label key={k} className="side">
+            <input
+              type="checkbox"
+              disabled={locked}
+              checked={edit[k]}
+              onChange={(e) => set({ ...edit, [k]: e.target.checked })}
+            />
+            {n ? "Scale calibrated" : "In scope"}
+          </label>
+        ))}
+        {!locked && (
+          <Button
+            variant="outline"
+            disabled={JSON.stringify(edit) === JSON.stringify(s)}
+            onClick={() => act("sheet", { ...edit, index: i })}
+          >
+            Save sheet
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
+  const [open, toggle] = useState(false),
+    empty = { file: p.docs[0].id, page: 1, quote: "", section: "" };
+  const [sources, change] = useState(r?.citations || [empty]);
+  const [issue, say] = useState("");
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        toggle(v);
+        if (v) {
+          change(r?.citations || [empty]);
+          say("");
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          {r ? (
+            "Edit"
+          ) : (
+            <>
+              <Plus />
+              Add risk
+            </>
+          )}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-auto">
+        <DialogTitle>{r ? "Edit finding" : "Add risk"}</DialogTitle>
+        <DialogDescription>
+          Copy the exact source text, section and physical page. Saving resets
+          the decision.
+        </DialogDescription>
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const b = Object.fromEntries(new FormData(e.currentTarget));
+            if (await act("risk", { ...b, id: r?.id, citations: sources }))
+              toggle(false);
+            else say("Review all fields before saving.");
+          }}
+        >
+          <label>
+            Finding
+            <input name="title" required defaultValue={r?.title} />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label>
+              Severity
+              <select name="severity" defaultValue={r?.severity}>
+                {["CRITICAL", "HIGH", "INFO"].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Category
+              <input
+                name="category"
+                defaultValue={r?.category || "PARAMETER"}
+                required
+              />
+            </label>
+          </div>
+          {sources.map((c, i) => {
+            const update = (delta: Partial<typeof c>) =>
+              change(sources.map((s, j) => (i === j ? { ...s, ...delta } : s)));
+            return (
+              <div className="bg-slate-50 p-3 rounded-lg stack gap-2" key={i}>
+                <label>
+                  Source PDF
+                  <select
+                    value={c.file}
+                    onChange={(e) => update({ file: e.target.value })}
+                  >
+                    {p.docs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid grid-cols-[2fr_1fr] gap-3">
+                  <label>
+                    CSI or sheet #
+                    <input
+                      required
+                      value={c.section}
+                      onChange={(e) => update({ section: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Page
+                    <input
+                      type="number"
+                      min={1}
+                      value={c.page || ""}
+                      required
+                      onChange={(e) => update({ page: Number(e.target.value) })}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Verbatim quote
+                  <textarea
+                    required
+                    value={c.quote}
+                    onChange={(e) => update({ quote: e.target.value })}
+                  />
+                </label>
+                {sources.length > 1 && (
+                  <button
+                    className="link text-xs"
+                    type="button"
+                    onClick={() => change(sources.filter((_, j) => i !== j))}
+                  >
+                    Remove source
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => change([...sources, empty])}
+          >
+            Add another citation
+          </Button>
+          <label>
+            Draft RFI
+            <textarea required name="rfi" defaultValue={r?.rfi} />
+          </label>
+          {issue && <p className="error">{issue}</p>}
+          <Button>Save &amp; verify citations</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+function Shield({ p, act, jump }: Props) {
+  const [filter, set] = useState("");
+  const locked = p.status === "DELIVERED";
+  return (
+    <div className="stack">
+      <div className="between">
+        <select
+          aria-label="Risk category"
+          className="w-auto!"
+          value={filter}
+          onChange={(e) => set(e.target.value)}
+        >
+          <option value="">All findings</option>
+          {Array.from(new Set(p.risks.map((r) => r.category))).map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+        {!locked && <RiskDialog p={p} act={act} />}
+      </div>
+      <div className="table-scroll">
+        <table>
+          <caption className="p-3 text-sm text-left font-semibold">
+            Spec parameter matrix
+          </caption>
+          <tbody>
+            {p.risks.map((r) => (
+              <tr key={r.id}>
+                <td className="p-2! text-xs">{r.category}</td>
+                <td className="p-2!">
+                  <button
+                    className="link text-xs"
+                    onClick={() => jump(r.citations[0])}
+                  >
+                    {r.citations[0].section}
+                  </button>
+                </td>
+                <td className="p-2! text-xs!">{r.state}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!p.risks.length && (
+        <p className="note">
+          No automatic findings. Review all source documents before compiling.
+        </p>
+      )}
+      {p.risks
+        .filter((r) => !filter || r.category === filter)
+        .map((r) => (
+          <div className="panel stack" key={r.id}>
+            <Finding p={p} r={r} jump={jump} />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => jump(r.citations[0])}>
+                Jump to page
+              </Button>
+              {!locked && (
+                <>
+                  <Button
+                    disabled={!r.verified || r.state === "approved"}
+                    onClick={() =>
+                      act("risk", { id: r.id, decision: "approved" })
+                    }
+                  >
+                    Approve
+                  </Button>
+                  <RiskDialog p={p} act={act} r={r} />
+                  <Button
+                    variant="ghost"
+                    disabled={r.state === "dismissed"}
+                    onClick={() =>
+                      act("risk", { id: r.id, decision: "dismissed" })
+                    }
+                  >
+                    Dismiss
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
+    </div>
+  );
+}
+function ScheduleRow({
+  p,
+  act,
+  jump,
+  s,
+  i,
+}: Props & { s: Schedule; i: number }) {
+  const [row, set] = useState(s);
+  const { data, error } = useQuery({
+    queryKey: ["measure", row],
+    queryFn: () =>
+      api<{ net: string; form: string; gross: string }>("/measure", row),
+  });
+  return (
+    <div className="panel stack">
+      {s.crop && (
+        <button onClick={() => jump(s)}>
+          <img
+            className="w-full border"
+            alt="Structural schedule crop"
+            src={fileUrl(p.id, s.crop)}
+          />
+        </button>
+      )}
+      <fieldset
+        disabled={p.status === "DELIVERED"}
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+      >
+        <label>
+          Shape
+          <select
+            value={row.shape}
+            onChange={(e) => set({ ...row, shape: e.target.value })}
+          >
+            {[
+              "Spread footing",
+              "Wall footing",
+              "Square pier",
+              "Round pier",
+              "Wall",
+              "Slab edge",
+              "Slab",
+            ].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
+        {(["mark", "length", "width", "depth", "rebar"] as const).map((k) => (
+          <label key={k} className="capitalize">
+            {k === "width" && row.shape === "Round pier" ? "Diameter" : k}
+            <input
+              className="mono"
+              value={row[k]}
+              onChange={(e) => set({ ...row, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+      </fieldset>
+      {error && <p className="error">{error.message}</p>}
+      <div className="between">
+        {data && (
+          <code className="text-primary text-sm">
+            {data.net} CY · {data.form} SFCA / unit
+          </code>
+        )}
+        {p.status !== "DELIVERED" && (
+          <Button
+            disabled={!data || !row.mark || !row.rebar}
+            onClick={() => act("schedule", { ...row, index: i })}
+          >
+            {i === -1 ? "Add schedule row" : "Save row"}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+function Compile({ p, act }: { p: Project; act: Action }) {
+  const { data } = useData<Template[]>("/templates");
+  const [id, set] = useState(p.template),
+    [review, write] = useState("");
+  const locked = p.status === "DELIVERED";
+  const ok = p.risks.every(
+    (r) => r.state === "dismissed" || (r.state === "approved" && r.verified),
+  );
+  const empty = p.risks.every((r) => r.state === "dismissed");
+  return (
+    <div className="stack">
+      <form
+        className="panel stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          for (const k of ["marked", "export"])
+            if (!(form.get(k) as File)?.size) form.delete(k);
+          await act("upload", form);
+        }}
+      >
+        <h3>Bluebeam Revu measurements</h3>
+        <p className="muted">
+          Use Subject, Measurement, Unit, Sheet, Thickness and Bar columns.{" "}
+          <a
+            href="/samples/Bluebeam.csv"
+            download="Bluebeam.csv"
+            className="link"
+          >
+            Sample CSV
+          </a>
+        </p>
+        {!locked && (
+          <>
+            <label>
+              Markup export (.csv or .xfdf) {p.export && "· Loaded"}
+              <input
+                type="file"
+                name="export"
+                accept=".csv,.xfdf"
+                className="block w-full file:text-primary file:mr-2"
+              />
+            </label>
+            <label>
+              Marked-up PDF {p.marked && "· Loaded"}
+              <input
+                type="file"
+                name="marked"
+                accept=".pdf"
+                className="block w-full file:text-primary file:mr-2"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label>
+                Concrete waste %
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step=".01"
+                  name="waste"
+                  defaultValue={p.waste || "0"}
+                />
+              </label>
+              <label>
+                Bar lap % (LF only)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step=".01"
+                  name="lap"
+                  defaultValue={p.lap || "0"}
+                />
+              </label>
+            </div>
+            <Button variant="outline">Upload &amp; recalculate</Button>
+          </>
+        )}
+        <div className="flex gap-4 text-sm">
+          {p.marked && (
+            <a className="link" href={fileUrl(p.id, "marked")}>
+              Marked plans
+            </a>
+          )}
+          {p.export && (
+            <a
+              download="Measurements.csv"
+              className="link"
+              href={fileUrl(p.id, "export")}
+            >
+              Markup export
+            </a>
+          )}
+        </div>
+      </form>
+      {p.roll && (
+        <div className="panel stack">
+          <h3>Imperial quantity rollup</h3>
+          {Object.entries(p.roll.totals).map(([k, v]) => (
+            <div className="between mono text-sm border-b pb-2" key={k}>
+              {k}
+              <b>
+                {v} {k.split("_").at(-1)}
+              </b>
+            </div>
+          ))}
+          {p.roll.warnings.map((t) => (
+            <p className="error" key={t}>
+              {t}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="panel stack">
+        <label>
+          Client Excel template
+          <select
+            value={id}
+            onChange={(e) => set(e.target.value)}
+            disabled={locked}
+          >
+            {data
+              ?.filter((t) => p.org === t.org)
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        <a
+          className="link text-xs"
+          download="Template.xlsx"
+          href={fileUrl(p.id, "template")}
+        >
+          Download project template
+        </a>
+        {empty && (
+          <label>
+            No-findings review
+            <textarea value={review} onChange={(e) => write(e.target.value)} />
+          </label>
+        )}
+        {!ok && (
+          <p className="note">
+            Review and approve or dismiss each Margin Shield item before
+            compiling.
+          </p>
+        )}
+        {!locked && (
+          <Button
+            disabled={
+              !p.roll ||
+              !p.marked ||
+              p.roll.warnings.length > 0 ||
+              !ok ||
+              (empty && !review.trim())
+            }
+            onClick={() =>
+              act("compile", { template: id, no_findings: review })
+            }
+          >
+            Compile Deliverables
+          </Button>
+        )}
+        {p.formula && (
+          <>
+            <span className="tag ok w-fit">Formulas intact</span>
+            <div className="side text-sm">
+              <a className="link" href={fileUrl(p.id, "excel")}>
+                Review Excel
+              </a>
+              <a className="link" href={fileUrl(p.id, "report")}>
+                Review report
+              </a>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+function Sign({ p, act }: { p: Project; act: Action }) {
+  const { data } = useData<Tools>("/tools"),
+    { data: user } = useData<Person>("/me");
+  const [grid, set] = useState(p.grid || ""),
+    [checks, mark] = useState<boolean[]>(Array(8).fill(false));
+  const calibrated =
+    p.sheets.some((s) => s.relevant) &&
+    p.sheets.every(
+      (s) => !s.relevant || (s.calibrated && s.scale && s.title && s.number),
+    );
+  const verified = p.risks.every(
+    (r) => r.state === "dismissed" || (r.state === "approved" && r.verified),
+  );
+  const pass =
+    p.status === "QA_VERIFICATION" &&
+    calibrated &&
+    verified &&
+    p.formula &&
+    p.marked &&
+    p.export &&
+    checks.every(Boolean) &&
+    grid.includes("=");
+  if (p.status === "DELIVERED")
+    return (
+      <div className="panel stack">
+        <h2 className="side text-emerald-700">
+          <CheckCircle2 />
+          Delivered
+        </h2>
+        <p>Signed by {p.signer} · 8/8 QA checks</p>
+        <code>{grid}</code>
+        <a className="link" href={fileUrl(p.id, "bundle")}>
+          Download ZIP bundle
+        </a>
+      </div>
+    );
+  return (
+    <div className="panel stack">
+      <h2>8-point QA sign-off</h2>
+      <p className="muted">
+        Signing as {user?.name}. Editing project inputs invalidates the compiled
+        files.
+      </p>
+      <label>
+        Calibration reference grid
+        <input
+          placeholder={"S1.01 Grid A-B = 28'-0\""}
+          className="mono"
+          value={grid}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+      {data?.checks.map((v, i) => (
+        <label key={v} className="side pb-3 border-b">
+          <input
+            type="checkbox"
+            checked={checks[i]}
+            onChange={(e) =>
+              mark(checks.map((c, j) => (i === j ? e.target.checked : c)))
+            }
+          />
+          <code className="text-xs text-slate-500">0{i + 1}</code> {v}
+        </label>
+      ))}
+      {!calibrated && (
+        <p className="note">Save calibration for all relevant sheets.</p>
+      )}
+      {!verified && (
+        <p className="note">Resolve all findings and verify their citations.</p>
+      )}
+      {!p.formula && (
+        <p className="note">
+          Compile the marked plans, workbook and risk report first.
+        </p>
+      )}
+      <Button disabled={!pass} onClick={() => act("deliver", { checks, grid })}>
+        {pass ? <FileCheck2 /> : <Lock />}Sign &amp; deliver ·{" "}
+        {checks.filter(Boolean).length}/8
+      </Button>
+    </div>
+  );
+}
+function Workspace({ p }: { p: Project }) {
+  const [at, move] = useState<Position>({ file: p.docs[0].id, page: 1 }),
+    [error, warn] = useState(""),
+    [busy, wait] = useState(false),
+    [tab, open] = useState("Sheets");
+  const cache = useQueryClient(),
+    path = "/projects/" + p.id;
+  function jump(c: Position) {
+    move({ file: c.file, page: c.page });
+    if (innerWidth < 1024) document.getElementById("viewer")?.scrollIntoView();
+  }
+  const act: Action = async (verb, b) => {
+    wait(true);
+    warn("");
+    try {
+      if (b instanceof FormData) b.set("revision", String(p.revision));
+      else b = { ...b, revision: p.revision };
+      const updated = await api<Project>(path + "/action/" + verb, b);
+      cache.setQueryData([path], updated);
+      await cache.invalidateQueries({ queryKey: ["/projects"] });
+      if (verb === "compile" || verb === "deliver") open("QA Sign-Off");
+      return true;
+    } catch (e) {
+      warn(message(e));
+      return false;
+    } finally {
+      wait(false);
+    }
+  };
+  const props = { p, act, jump };
+  return (
+    <div className="bench w-[95%] mx-auto py-5">
+      <div className="between mb-5">
+        <div>
+          <Link href="/workbench" className="side text-xs text-primary mb-2">
+            <ArrowLeft size={14} />
+            QA queue
+          </Link>
+          <h1 className="text-2xl">{p.title}</h1>
+          <div className="muted">
+            {p.org} · {p.gc} · {p.location}
+          </div>
+        </div>
+        <Badge value={p.status} />
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        <div id="viewer" className="min-w-0 lg:sticky lg:top-3">
+          <Viewer p={p} at={at} jump={jump} />
+          {p.notes && <p className="muted mt-3 break-words">{p.notes}</p>}
+        </div>
+        <Tabs
+          value={tab}
+          onValueChange={(v) => {
+            open(v);
+            warn("");
+          }}
+          className="min-w-0 gap-4"
+        >
+          <div className="overflow-x-auto rounded-lg bg-slate-100">
+            <TabsList className="w-full min-w-max h-11">
+              {[
+                "Sheets",
+                "Margin Shield",
+                "Schedules",
+                "Bluebeam & Excel",
+                "QA Sign-Off",
+              ].map((n) => (
+                <TabsTrigger
+                  key={n}
+                  value={n}
+                  className="text-[13px] data-[state=active]:text-primary"
+                >
+                  {n}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          {error && (
+            <p role="alert" className="error sticky top-2 z-10">
+              {error}
+            </p>
+          )}
+          <fieldset disabled={busy} className="min-w-0" key={p.revision}>
+            <TabsContent value="Sheets" className="stack">
+              <div className="between">
+                <h3>Sheet index</h3>
+                <code className="text-sm text-primary">
+                  {p.sheets.filter((s) => s.calibrated).length} /{" "}
+                  {p.sheets.length} calibrated
+                </code>
+              </div>
+              {p.sheets.map((s, i) => (
+                <SheetRow key={i} {...props} i={i} s={s} />
+              ))}
+            </TabsContent>
+            <TabsContent value="Margin Shield">
+              <Shield {...props} />
+            </TabsContent>
+            <TabsContent value="Schedules" className="stack">
+              <p className="muted">
+                Quantities per unit. Width sets the pier side or diameter.
+                Confirm against the original schedule.
+              </p>
+              {p.schedules.map((s, i) => (
+                <ScheduleRow key={i} {...props} s={s} i={i} />
+              ))}
+              {p.status !== "DELIVERED" && (
+                <ScheduleRow
+                  {...props}
+                  i={-1}
+                  s={{
+                    mark: "",
+                    length: "1'",
+                    width: "1'",
+                    depth: "1'",
+                    shape: "Spread footing",
+                    rebar: "",
+                    file: "",
+                    crop: "",
+                    page: 1,
+                  }}
+                />
+              )}
+            </TabsContent>
+            <TabsContent value="Bluebeam & Excel">
+              <Compile p={p} act={act} />
+            </TabsContent>
+            <TabsContent value="QA Sign-Off">
+              <Sign p={p} act={act} />
+            </TabsContent>
+          </fieldset>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+export default function Page() {
+  const { id } = useParams<{ id: string }>();
+  const { data: p, error } = useData<Project>("/projects/" + id, true);
+  if (!p?.sheets)
+    return (
+      <div className="wrap-app panel">
+        {error?.message || p?.error || "Indexing bid documents…"}
+      </div>
+    );
+  return <Workspace p={p} />;
+}

@@ -1,0 +1,145 @@
+import { useQuery } from "@tanstack/react-query";
+export type Person = { role: string; name: string; org: string };
+export type Template = {
+  org: string;
+  name: string;
+  id: string;
+  mapping: Record<string, string>;
+};
+export type Source = { name: string; id: string; kind: string };
+export type Citation = {
+  file: string;
+  page: number;
+  quote: string;
+  section: string;
+};
+export type Risk = {
+  id: string;
+  title: string;
+  category: string;
+  rfi: string;
+  severity: string;
+  citations: Citation[];
+  state: string;
+  verified: boolean;
+};
+export type Sheet = {
+  file: string;
+  page: number;
+  title: string;
+  number: string;
+  scale: string;
+  type: string;
+  block: string;
+  split: string;
+  relevant: boolean;
+  calibrated: boolean;
+};
+export type Schedule = {
+  file: string;
+  page: number;
+  mark: string;
+  shape: string;
+  length: string;
+  width: string;
+  depth: string;
+  rebar: string;
+  crop: string;
+};
+export type Project = {
+  id: string;
+  title: string;
+  org: string;
+  location: string;
+  gc: string;
+  due: string;
+  zone: string;
+  status: string;
+  progress: number;
+  engineer: string;
+  template: string;
+  notes: string;
+  revision: number;
+  docs: Source[];
+  risks: Risk[];
+  sheets: Sheet[];
+  schedules: Schedule[];
+  signer: string;
+  grid: string;
+  signed: string;
+  export?: string;
+  marked?: string;
+  formula: boolean;
+  roll?: {
+    kpi: string[];
+    warnings: string[];
+    totals: Record<string, string>;
+    rows: string[][];
+  };
+  lap?: string;
+  waste?: string;
+  error?: string;
+};
+export type Tools = { clients: string[]; checks: string[] };
+export const steps = [
+  "INTAKE",
+  "PROCESSING_AI",
+  "AI_READY_FOR_QA",
+  "IN_QA_MEASUREMENT",
+  "QA_VERIFICATION",
+  "DELIVERED",
+];
+export const names = [
+  "Intake",
+  "AI processing",
+  "Ready for QA",
+  "Measurement",
+  "QA verification",
+  "Delivered",
+];
+export const temporary = process.env.NEXT_PUBLIC_CM_DEMO === "1";
+const endpoint = (path: string) =>
+  temporary ? "/api/demo?route=" + encodeURIComponent(path) : "/service" + path;
+export const fileUrl = (id: string, key: string) =>
+  endpoint("/projects/" + id + "/file/" + key);
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(
+    endpoint(path),
+    body === undefined
+      ? { cache: "no-store" }
+      : body instanceof FormData
+        ? { method: "POST", body }
+        : {
+            method: "POST",
+            body: JSON.stringify(body),
+            headers: { "Content-Type": "application/json" },
+          },
+  );
+  if (response.status === 401 && path != "/login")
+    window.location.replace("/login");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data)
+    throw Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : "Request failed. Check the file and try again.",
+    );
+  return data;
+}
+export function useData<T>(path: string, poll = false) {
+  return useQuery<T>({
+    queryKey: [path],
+    queryFn: () => api<T>(path),
+    refetchInterval: poll
+      ? (q) => {
+          const status = (q.state.data as { status?: string } | undefined)
+            ?.status;
+          return status === "INTAKE" || status === "PROCESSING_AI"
+            ? 2000
+            : 10000;
+        }
+      : false,
+  });
+}
+export const message = (e: unknown) =>
+  e instanceof Error ? e.message : "Please retry";

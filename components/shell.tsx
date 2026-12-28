@@ -1,0 +1,249 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ArrowUpRight,
+  FolderOpen,
+  Table2,
+  LogOut,
+  Plus,
+  ClipboardCheck,
+  Clock,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import { Logo } from "./logo";
+import { api, useData, Person, Project, steps, names } from "@/lib/api";
+export function Shell({ children }: { children: React.ReactNode }) {
+  const router = useRouter(),
+    path = usePathname(),
+    { data, error } = useData<Person>("/me");
+  const qa = path.startsWith("/workbench");
+  if (error)
+    return (
+      <p role="alert" className="error">
+        {error.message}
+      </p>
+    );
+  if (!data) return <p className="wrap-app muted">Opening workspace…</p>;
+  const client = data.role === "CLIENT_USER";
+  if (qa === client)
+    return (
+      <div className="panel wrap-app">
+        This workspace requires a different role.{" "}
+        <Link className="link" href="/login">
+          Switch account
+        </Link>
+      </div>
+    );
+  return (
+    <>
+      <header className="border-b bg-white">
+        <div className="w-[94%] mx-auto between py-4">
+          <Logo />
+          <div className="side order-3 w-full sm:w-auto sm:order-2 text-sm font-medium gap-6">
+            <Link
+              className="side text-primary"
+              href={qa ? "/workbench" : "/portal"}
+            >
+              <FolderOpen size={18} />
+              {qa ? "QA Queue" : "My bids"}
+            </Link>
+            {qa ? (
+              <Link href="/workbench/templates" className="side">
+                <Table2 size={17} />
+                Templates
+              </Link>
+            ) : (
+              <span className="muted">{data.org}</span>
+            )}
+          </div>
+          <div className="side order-2 sm:order-3">
+            <div className="hidden lg:block text-right text-sm">
+              {data.name}
+              <div className="over">{data.role.replaceAll("_", " ")}</div>
+            </div>
+            <span className="rounded-full bg-blue-50 text-primary p-2 font-semibold text-sm">
+              {data.name.split(" ").map((n) => n[0])}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Sign out"
+              onClick={async () => {
+                await api("/logout", {});
+                router.replace("/login");
+              }}
+            >
+              <LogOut />
+            </Button>
+          </div>
+        </div>
+      </header>
+      <main>{children}</main>
+    </>
+  );
+}
+export function Badge({ value }: { value: string }) {
+  return (
+    <span
+      title={value}
+      className={"tag " + (value === "DELIVERED" ? "ok" : "")}
+    >
+      {names[steps.indexOf(value)] ?? value}
+    </span>
+  );
+}
+const zones: Record<string, string> = {
+  EST: "America/New_York",
+  CST: "America/Chicago",
+  MST: "America/Denver",
+  PST: "America/Los_Angeles",
+};
+export function Deadline({ p }: { p: Project }) {
+  const [now, set] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => set(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const remaining = Math.ceil((Date.parse(p.due) - now) / 60000);
+  return (
+    <div className="whitespace-nowrap">
+      <time className="text-xs">
+        {new Date(p.due).toLocaleString("en-US", {
+          timeZone: zones[p.zone],
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZoneName: "short",
+        })}
+      </time>
+      {p.status !== "DELIVERED" && (
+        <div className="side text-xs font-sans mt-1 text-slate-600">
+          <Clock size={13} />
+          {remaining < 0
+            ? "Past due"
+            : Math.floor(remaining / 60) + "h " + (remaining % 60) + "m left"}
+        </div>
+      )}
+    </div>
+  );
+}
+export function Dashboard({ qa = false }: { qa?: boolean }) {
+  const { data, error } = useData<Project[]>("/projects", true),
+    [filter, choose] = useState("all");
+  const rows = data?.filter((p) => filter === "all" || p.status === filter);
+  const route = qa ? "/workbench" : "/portal";
+  return (
+    <div className="wrap-app">
+      <div className="between mb-8">
+        <div>
+          <div className="eyebrow mb-2">
+            {qa
+              ? "Civil engineering · Division 03"
+              : "Client portal · Commercial concrete"}
+          </div>
+          <h1>{qa ? "QA work queue" : "Commercial bids"}</h1>
+        </div>
+        <div className="side flex-wrap">
+          <select
+            aria-label="Filter by status"
+            className="w-auto!"
+            value={filter}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="all">All statuses</option>
+            {steps.map((s, i) => (
+              <option key={s} value={s}>
+                {names[i]}
+              </option>
+            ))}
+          </select>
+          {!qa && (
+            <Button asChild>
+              <Link href="/portal/new">
+                <Plus />
+                New Bid Package
+              </Link>
+            </Button>
+          )}
+        </div>
+      </div>
+      {error ? (
+        <p className="error">{error.message}</p>
+      ) : !rows ? (
+        "Loading bids…"
+      ) : !rows.length ? (
+        <p className="panel">No bids in this view.</p>
+      ) : (
+        <div className="table-scroll">
+          <table>
+            <thead className="max-md:hidden">
+              <tr>
+                <th>Project</th>
+                <th>Bid deadline</th>
+                <th>Status</th>
+                <th>{qa ? "Assigned QA engineer" : "Civil QA"}</th>
+                {qa && <th>AI indexing</th>}
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody className="max-md:grid">
+              {rows.map((p) => (
+                <tr
+                  key={p.id}
+                  className="hover:bg-slate-50 max-md:grid max-md:gap-3 max-md:p-5 max-md:border-b max-md:[&>td]:border-none max-md:[&>td]:p-0"
+                >
+                  <td>
+                    <Link
+                      className="font-semibold text-base hover:text-primary"
+                      href={route + "/projects/" + p.id}
+                    >
+                      {p.title}
+                    </Link>
+                    <div className="muted">
+                      {qa ? p.org + " · " : ""}
+                      {p.location}
+                    </div>
+                  </td>
+                  <td>
+                    <Deadline p={p} />
+                  </td>
+                  <td>
+                    <Badge value={p.status} />
+                  </td>
+                  <td>
+                    <span className="side font-sans">
+                      <ClipboardCheck size={16} className="text-primary" />
+                      {p.engineer}
+                    </span>
+                  </td>
+                  {qa && (
+                    <td>
+                      <progress
+                        aria-label="AI progress"
+                        className="w-16 mr-2 h-2 accent-blue-700"
+                        value={p.progress}
+                        max={100}
+                      />
+                      {p.progress}%
+                    </td>
+                  )}
+                  <td>
+                    <Link
+                      className="link font-sans"
+                      href={route + "/projects/" + p.id}
+                    >
+                      Open <ArrowUpRight size={16} />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,39 +1,26 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { Workspace } from "@/components/workspace";
-import { Header } from "@/components/header";
+import { Geist, JetBrains_Mono } from "next/font/google";
+import { Providers } from "@/components/providers";
 import "./globals.css";
-export const metadata: Metadata = {
-  title: {
-    default: "CubicMargin — Shipping profit calculator",
-    template: "%s · CubicMargin",
-  },
+const sans = Geist({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--geist",
+});
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--jet",
+});
+export const metadata = {
+  title: "CubicMargin · Commercial concrete takeoffs & spec risk audits",
   description:
-    "Estimate dimensional weight, compare shipping costs and calculate profit per order. Save packaging options and find the sale price for your target margin.",
+    "Division 03 concrete quantities, Bluebeam-ready plans and a cited risk log with senior civil QA sign-off in 48 hours.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="flex min-h-screen flex-col">
-        <a href="#content" className="sr-only focus:not-sr-only focus:p-3">
-          Skip to content
-        </a>
-        <Workspace>
-          <Header />
-          <main id="content" className="grow">
-            {children}
-          </main>
-        </Workspace>
-        <footer className="border-t bg-white py-7">
-          <div className="wrap flex flex-wrap items-center justify-between gap-4 text-sm text-muted-foreground">
-            <span>© 2026 CubicMargin</span>
-            <div className="flex gap-5">
-              <Link href="/#faq">FAQ</Link>
-              <Link href="/privacy">Privacy</Link>
-              <Link href="/calculator">Calculator</Link>
-            </div>
-          </div>
-        </footer>
+    <html lang="en" className={sans.variable + " " + mono.variable}>
+      <body>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

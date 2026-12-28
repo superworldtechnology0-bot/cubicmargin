@@ -1,0 +1,217 @@
+"use client";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, message, useData, Template, Tools } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+type Preview = { sheets: Record<string, string[][]>; keys: string[] };
+export default function Templates() {
+  const cache = useQueryClient(),
+    { data: tools } = useData<Tools>("/tools"),
+    { data: templates } = useData<Template[]>("/templates");
+  const [preview, set] = useState<Preview>(),
+    [sheet, choose] = useState(""),
+    [error, warn] = useState(""),
+    [success, notify] = useState(""),
+    [active, select] = useState("SOG_CY"),
+    [mapping, map] = useState<Record<string, string>>({}),
+    [busy, wait] = useState(false);
+  return (
+    <div className="wrap-app">
+      <Link href="/workbench" className="link mb-4 text-sm">
+        ← QA queue
+      </Link>
+      <h1>Client Excel templates</h1>
+      <p className="muted mt-2 mb-6">
+        Select an input cell for each quantity. Formula cells are protected
+        during mapping and compilation.
+      </p>
+      <form
+        className="grid gap-6 lg:grid-cols-[330px_1fr] items-start"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          form.set("mapping", JSON.stringify(mapping));
+          warn("");
+          wait(true);
+          try {
+            await api("/templates", form);
+            notify("Template mapped and saved.");
+            await cache.invalidateQueries({ queryKey: ["/templates"] });
+          } catch (ex) {
+            warn(message(ex));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <div className="panel stack">
+          <label>
+            Client organization
+            <select name="org" required>
+              {tools?.clients.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Excel workbook (.xlsx)
+            <input
+              type="file"
+              name="file"
+              accept=".xlsx"
+              className="block w-full text-sm file:text-primary file:mr-2"
+              required
+              disabled={busy}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                set(undefined);
+                warn("");
+                notify("");
+                map({});
+                if (!file) return;
+                const data = new FormData();
+                data.set("file", file);
+                wait(true);
+                try {
+                  const p = await api<Preview>("/preview", data);
+                  set(p);
+                  choose(Object.keys(p.sheets)[0]);
+                } catch (ex) {
+                  warn(message(ex));
+                } finally {
+                  wait(false);
+                }
+              }}
+            />
+          </label>
+          {preview && (
+            <>
+              <label>
+                Worksheet
+                <select
+                  name="sheet"
+                  value={sheet}
+                  onChange={(e) => {
+                    choose(e.target.value);
+                    map({});
+                  }}
+                >
+                  {Object.keys(preview.sheets).map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Quantity key
+                <select
+                  value={active}
+                  className="mono"
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {preview.keys.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Target cell
+                <input
+                  className="mono"
+                  placeholder="C12"
+                  value={mapping[active] || ""}
+                  onChange={(e) =>
+                    map({ ...mapping, [active]: e.target.value.toUpperCase() })
+                  }
+                />
+              </label>
+              {Object.entries(mapping).map(([k, v]) => (
+                <div key={k} className="between">
+                  <code className="text-xs">
+                    {k} → {v}
+                  </code>
+                  <button
+                    type="button"
+                    className="link text-sm"
+                    onClick={() =>
+                      map(
+                        Object.fromEntries(
+                          Object.entries(mapping).filter(([key]) => key !== k),
+                        ),
+                      )
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <Button disabled={!Object.keys(mapping).length || busy}>
+                Save template
+              </Button>
+            </>
+          )}
+          {error && <p className="error">{error}</p>}
+          {success && <p className="note">{success}</p>}
+        </div>
+        {preview ? (
+          <div className="table-scroll max-h-[72vh]">
+            <table className="mono text-xs">
+              <thead className="sticky top-0">
+                <tr>
+                  <th />{" "}
+                  {preview.sheets[sheet][0]?.map((_, i) => (
+                    <th key={i}>{String.fromCharCode(65 + i)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {preview.sheets[sheet].map((row, i) => (
+                  <tr key={i}>
+                    <th className="p-2">{i + 1}</th>
+                    {row.map((cell, j) => {
+                      const ref = String.fromCharCode(65 + j) + (i + 1);
+                      return (
+                        <td key={j} className="p-0! border">
+                          <button
+                            title={ref}
+                            aria-label={ref}
+                            type="button"
+                            disabled={cell.startsWith("=")}
+                            className={
+                              "text-left p-2 min-w-16 w-full min-h-9 whitespace-nowrap hover:bg-blue-50 disabled:bg-slate-100 disabled:text-slate-500 " +
+                              (Object.values(mapping).includes(ref)
+                                ? "bg-blue-100"
+                                : "")
+                            }
+                            onClick={() => map({ ...mapping, [active]: ref })}
+                          >
+                            {cell || " "}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="panel">
+            <h2>Mapped workbooks</h2>
+            {templates?.map((t) => (
+              <div key={t.id} className="border-t mt-5 pt-4">
+                <p className="font-semibold">{t.name}</p>
+                <p className="muted">{t.org}</p>
+                <code className="text-xs">
+                  {Object.entries(t.mapping)
+                    .map((k) => k.join(" → "))
+                    .join("  ·  ")}
+                </code>
+              </div>
+            ))}
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}

@@ -1,71 +1,85 @@
 # CubicMargin
 
-CubicMargin is a shipping profit calculator for online sellers built with Next.js App Router, TypeScript, Tailwind CSS 4 and shadcn/ui. The default guest workspace runs without accounts or credentials. Firebase adds account sync and Cloudinary adds authenticated product photos.
+CubicMargin is a Division 03 takeoff and specification review workspace for US commercial concrete subcontractors. Clients submit plans, a project manual and addenda. A civil QA engineer checks the sources and measurements, then releases marked plans, a populated Excel workbook and a one-page Margin Shield report. The contractor supplies all rates.
 
-## Run locally
+## Run the offline demo
 
-Use Node.js 24 and npm.
+Use Node 24, Python 3.12 and uv. Run these commands from the repository root.
 
-```sh
+```bash
 npm ci
-npm run dev
+uv venv --python 3.12 .venv
+uv pip install -r backend/requirements.txt pytest
+.venv/bin/python -m backend.fixtures
+npm run api
 ```
 
-Open http://localhost:3000. Run `npm run build && npm start` for the production server. Public Firebase configuration is read at build time. Restart the dev server or rebuild after changes.
+In a second terminal run `npm run dev` and visit [localhost:3000](http://localhost:3000). The default API listens on 127.0.0.1 port 8123. Next.js forwards requests under `/service` to FastAPI. The offline path uses a local SQLite database and private files under `.data`, FastAPI background tasks and deterministic extraction. No model key is required.
 
-| Route | Capabilities |
-| --- | --- |
-| / | Interactive package demo, workflow and FAQ |
-| /calculator | USD order economics, imperial or metric weights, DIM pricing, target margin, packaging estimates and printable report |
-| /saved | Create, edit, duplicate, search, sort, attach a photo, export CSV and delete |
-| /compare | Compare two saved orders, or view an example until two are saved |
-| /account | Guest storage information or Firebase registration, sign-in, verification, password reset and sign-out |
-| /privacy | Storage and provider disclosures |
-| /api/photos | Server-only authenticated photo upload, read and delete |
+**Use synthetic documents only in demo mode.** Anyone with access can enter the demo accounts, including the staff accounts. The seeded organizations, engineer and signature are fictional. Use a disposable instance for automated browser tests.
 
-The calculator rounds actual and dimensional weight up separately, then applies the larger. Shipping equals a base charge plus a rate per billable weight unit. For a known quote set the variable rate to zero. Margin includes percentage fees on the full sale price. Suggested prices round up to cents using the percentage fee before rounding. Switching units converts the measurements and rate and selects the new system’s example divisor. Check the divisor and rate against the shipping contract. The app does not purchase labels or fetch live carrier quotes.
+1. Open `/login` and select Lone Star Concrete. Inspect the delivered Apex project under `/portal`. Northline Concrete has a separate organization.
+2. Start a new package at `/portal/new`. Select a future due date and use the drawings, project manual and addendum in `.data/apex`. The command above also generates a live-formula bid template and example Revu files.
+3. Sign out and choose Senior Civil QA Engineer. Open the new project under `/workbench`. The pre-seeded review project already has sample measurements and marked plans attached.
+4. Check every relevant sheet against the grid in Revu. The raster sheet in the fixture is S3.01, Pier Details, at 1/32" = 1'-0". Click each finding's page link. Verify the source and resolve every finding. The physical page in the compact 25-page manual is 22. The landing page illustrates a longer manual on page 142.
+5. Check the schedule rows and submit Bluebeam.csv and Marked Plans.pdf. Compile using the supplied mapping. Complete the eight checks and enter the calibration reference, such as `S1.01 Grid A-B = 28'-0"`. Sign in again as the client to retrieve the files.
+6. Use `/workbench/templates` to preview and map a different workbook. Admin also has staff access.
 
-## Configure cloud services
+[Download the synthetic output](public/samples/Apex-Deliverables.zip) or inspect the [sample export](public/samples/Bluebeam.csv).
 
-1. Create or select a Firebase project, register a web app and enable Email/Password in Authentication. Add the production hostname to authorized domains. Create the default Firestore database in Native mode. Use a dedicated project or review existing rules before publishing this project's rules.
-2. For a shared project, merge the `cubicmarginUsers` block from `firestore.rules` into its existing rules, check for broader grants, and run the project’s normal rules release. Uploading this file alone replaces the entire active ruleset. For a dedicated empty project, use `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. CubicMargin writes to `cubicmarginUsers/{uid}/scenarios/{id}`. Firebase Auth accounts are shared across web apps within a project. Documents store a size-limited JSON payload that the application validates. The app does not need a Firebase service account key.
-3. Copy `.env.example` to `.env.local` for local use. Set `NEXT_PUBLIC_FIREBASE_API_KEY` from the registered web app and `FIREBASE_PROJECT_ID` or `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. The default auth domain is derived from the project ID. Set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` for a custom domain. The API key must allow Firebase Authentication and Firestore. The photo handler uses Identity Toolkit accounts:lookup on the server.
-4. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET only on the server. Keep the secret out of client variables, logs and Git. The photo route checks Firebase identity and verified email, re-encodes JPEGs with Sharp and uses authenticated Cloudinary delivery. Use a dedicated Cloudinary product environment and provider usage limits before public registration. Cloud photo uploads require both integrations.
-5. In Vercel, connect this GitHub repository on main and select the Next.js preset at the repository root. Set the same variables in the intended environment, then deploy. Never configure the emulator flag in Vercel. Claiming a temporary deployment keeps the app under your account but does not connect Firebase or Cloudinary.
+## Measurement and review rules
 
-### Optional web config lookup
+- Revu provides the measurements. CSV headers are `Subject,Measurement,Unit,Sheet,Thickness,Bar`. Standardized XFDF uses the same names as lowercase annotation attributes. Use the Division 03 subject keys in `backend/quantities.py`. Map each measured subject to a separate input cell on one worksheet.
+- The sample maps SOG_CY to C12, WF_SFCA to C18 and REBAR_TONS to C24. Slab SF requires an imperial thickness. Rebar LF requires a bar size from #3 to #11. Apply lap percentage to measured lengths and concrete waste to volumes. Direct weights already include any lap allowances.
+- Decimal arithmetic produces the quantities. The compiler rejects missing mappings and formula targets. It compares formula contents before and after the write. Two audit sheets preserve the measurement breakdown and cited findings. Review complex Excel features independently because openpyxl may discard unsupported workbook objects.
+- Offline extraction is rule-based. It targets explicit CSI section headers, slab strength conflicts, installation conditions, contractual requirements and revisions. Drawing tables need recognizable headers. Scanned pages require manual review and a searchable text layer for quote verification. Never assume all risks have been detected.
+- Project changes invalidate compiled outputs. The server checks calibration, citations, active findings, files, formulas and all eight approvals. Large risk logs must be consolidated by the reviewer to fit a legible single page. Additional source details remain in the workbook.
 
-If you already have the Firebase web API key, skip this step. Otherwise run `npm run configure` locally with `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` and a fresh `FIREBASE_PRIVATE_KEY` from a private environment. The setup identity needs read access to the Firebase app configuration. The script requests a read-only scope. Set `FIREBASE_WEB_APP_ID` when the project lacks a uniquely named CubicMargin web app. The script writes only the three public Firebase settings to the ignored `.env.local` file. Copy just those public settings to Vercel, along with the three server-side Cloudinary settings. Keep privileged provisioning credentials out of builds and deployments.
+## Run PostgreSQL, Redis, Celery and private MinIO
 
-Guest records are scoped to one browser origin. Export them before changing domains or clearing site data. Signing in switches libraries and never uploads guest data automatically. Guest photos are compressed thumbnails. CSV export includes the filtered scenarios and excludes images.
+Copy `.env.example` to an ignored `.env` file. Set fresh local values for CM_PG_PASSWORD, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Enable DATABASE_URL with the matching URL-encoded password, REDIS_URL, S3_ENDPOINT, S3_BUCKET and AWS_DEFAULT_REGION as documented there. Keep demo mode on for synthetic tests. Export the file in each terminal that runs Python.
+
+```bash
+set -a
+source .env
+set +a
+docker compose up -d --wait
+.venv/bin/python -m backend.bootstrap
+.venv/bin/alembic upgrade head
+.venv/bin/celery -A backend.service:queue worker -l INFO
+```
+
+Run `npm run api` in a separate terminal with the same exported settings and start Next.js as above. With REDIS_URL set, indexing requires a running worker. The local Compose file binds its service ports to loopback. The bucket bootstrap is for MinIO only.
 
 ## Verification
 
-```sh
-npm run check
+```bash
 npm test
+npm run typecheck
+npm run lint
 npm run build
+npm start
 ```
 
-The Node tests exercise pricing, validation, export and the photo handler with simulated external responses. Use Python with Playwright and Chromium for the browser workflow. The script creates temporary scenarios in an isolated browser profile.
+For the following acceptance checks use a disposable running demo with the fixture files generated. The first command needs the full service stack. The browser test also runs against the offline stack.
 
-```sh
-python tests/workflow.py http://localhost:3000
+```bash
+STACK_API=http://127.0.0.1:8123 .venv/bin/python tests/stack.py
+uv pip install playwright
+.venv/bin/playwright install chromium
+.venv/bin/python tests/workflow.py
 ```
 
-For emulator checks use Java 21 and the following commands in separate terminals. The demo project is isolated from production Firebase. Do not supply real credentials.
+## Temporary Vercel demonstration
 
-```sh
-npx firebase-tools@14.27.0 emulators:start --project demo-cubicmargin --only auth,firestore
-```
+When Vercel builds this repo without CM_API_URL, the web UI uses the Python function in api/demo.py. Each browser gets a temporary copy of the fixture database on the active function instance. Sessions and changes can disappear when requests move between instances or the instance recycles. Use the [test package](public/samples/Apex-Test-Bid.zip) and keep each upload request under 4 MB. The hosted demo validates the contact form without storing or forwarding personal details. Only the full API persists requests.
 
-```sh
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-cubicmargin NEXT_PUBLIC_FIREBASE_API_KEY=demo-key NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=demo-cubicmargin.firebaseapp.com NEXT_PUBLIC_USE_EMULATORS=true npm run dev -- --webpack -p 3010
-```
+After generating the fixtures, run `PYTHONPATH=. .venv/bin/python tests/hosted.py` to check isolation locally. Run `CM_HOSTED_DEMO=1 APP_URL=https://your-demo.example .venv/bin/python tests/workflow.py` against an authorized disposable hosted demo.
 
-```sh
-node tests/firestore.mjs
-python tests/workflow.py http://localhost:3010 --emulators
-```
+## Production hosting
 
-After configuring real services, verify email delivery, sign in on two devices and confirm a scenario and its photo persist and delete correctly. Firestore and Cloudinary changes are separate operations, so a provider interruption can require a retry.
+- Deploy Next.js on Vercel with the HTTPS origin of a separately deployed FastAPI service in CM_API_URL. Set it at build time and runtime. Run migrations, the API and a persistent Celery worker on infrastructure that can reach the same PostgreSQL, Redis and private storage services. The Next.js proxy has an aggregate 105 MB limit and the API accepts up to 100 MB per file. Confirm host request limits before large plan uploads. A dedicated upload path may be needed.
+- Set CM_DEMO=0, use a new database, HTTPS and a random CM_SESSION_KEY of at least 32 characters. Password variables in the example need at least 14 characters per enabled account. The MVP uses a fixed account directory in backend/main.py. Provision real names and organization memberships and register client templates before using the service with customers.
+- Use private R2 credentials and an account-specific S3 endpoint with region auto for hosted storage. Keep all secrets on the server, restrict bucket access, and configure retention and backups for files and database records.
+- The worker defaults to CM_PROVIDER=replay. Set gemini or claude only after confirming contractual zero data retention, specifying CM_LLM_MODEL and CM_LLM_KEY, and setting CM_ZDR_CONFIRMED=yes. That flag is an operator acknowledgment. It cannot change a provider's policies. Only extracted text goes to the model, which drafts risks subject to source checks.
+- The lead endpoint saves validated requests. The optional Resend notification stub uses RESEND_API_KEY, CM_NOTIFY and CM_FROM for internal lead and delivery alerts. It does not email attachments.

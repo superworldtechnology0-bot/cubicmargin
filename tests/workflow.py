@@ -1,112 +1,133 @@
-"""Run with Python Playwright and Chromium against a guest build, or --emulators on local dev."""
+"""Browser acceptance test. Run against a disposable demo instance only."""
 
-import argparse, secrets, shutil
+import os, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
-args = argparse.ArgumentParser()
-args.add_argument("base")
-args.add_argument("--emulators", action="store_true")
-opt = args.parse_args()
-base = opt.base.rstrip("/")
-with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=shutil.which("chromium"))
-    t = b.new_page(accept_downloads=True)
-    t.set_default_timeout(30000)
+base = os.getenv("APP_URL", "http://localhost:3000")
+root = Path(".data/apex")
+demo = os.getenv("CM_HOSTED_DEMO") == "1"
+
+
+def endpoint(path):
+    return "/api/demo?route=" + path if demo else "/service/" + path
+
+
+with sync_playwright() as driver:
+    b = driver.chromium.launch(executable_path=shutil.which("chromium"))
+    t = b.new_page(viewport={"width": 1440, "height": 980})
+    t.set_default_timeout(20000)
     errors = []
     t.on("pageerror", lambda e: errors.append(str(e)))
 
-    def click(text):
-        t.get_by_role("button", name=text, exact=True).click()
+    def page(path):
+        t.goto(base + path, wait_until="networkidle", timeout=90000)
 
-    def goto(url):
-        t.goto(base + url, wait_until="domcontentloaded", timeout=90000)
-        t.wait_for_timeout(500)
+    def button(name):
+        return t.get_by_role("button", name=name, exact=True)
 
-    def check(s):
-        expect(t.locator("main")).to_contain_text(s, timeout=30000)
+    def tab(name):
+        t.get_by_role("tab", name=name, exact=True).click()
 
-    def field(n, value):
-        t.locator(f'input[name="{n}"]').fill(str(value))
+    def login(key):
+        assert t.request.post(base + endpoint("login"), data={"account": key}).ok
 
-    def save(name, photo=False):
-        click("Save scenario")
-        t.get_by_placeholder("Ceramic mug · small box").fill(name)
-        if photo:
-            t.locator("input[type=file]").set_input_files(
-                str(Path(__file__).parents[1] / "public/carton.webp")
-            )
-        if photo:
-            expect(t.get_by_text("Replace photo")).to_be_visible()
-        click("Save to library")
-        t.wait_for_url("**/saved")
-        check(name)
+    def act(name, fn):
+        with t.expect_response(
+            lambda r: "/action/" + name in r.url or "%2Faction%2F" + name in r.url
+        ) as response:
+            fn()
+        assert response.value.ok, response.value.text()
+        t.wait_for_timeout(180)
 
-    goto("/")
-    check("Know your margin")
-    if opt.emulators:
-        assert base == "http://localhost:3010"
-        email = "case" + secrets.token_hex(5) + "@example.com"
-        password = secrets.token_urlsafe(20)
-        goto("/account")
-        click("Create account")
-        field("email", email)
-        field("password", password)
-        click("Create account")
-        check("Sign out")
-        print("Registered on emulator")
-    goto("/calculator")
-    check("$17.00")
-    expect(t.get_by_role("button", name="Save scenario")).to_be_enabled(timeout=30000)
-    t.get_by_role("tab", name="cm / kg").click()
-    expect(t.locator("[name=divisor]")).to_have_value("5000")
-    click("Reset")
-    field("divisor", 0)
-    expect(t.get_by_role("button", name="Save scenario")).to_be_disabled()
-    click("Reset")
-    save("Standard", not opt.emulators)
-    t.reload()
-    check("Standard")
-    if not opt.emulators:
-        expect(t.get_by_alt_text("Product")).to_be_visible()
-    t.get_by_text("Duplicate", exact=True).click()
-    expect(t.get_by_role("button", name="Save scenario")).to_be_enabled()
-    field("height", 6)
-    check("$24.50")
-    save("Short")
-    print("Saved, reloaded, duplicated")
-    with t.expect_download() as dl:
-        click("Export CSV")
-    assert "Short" in dl.value.path().read_text()
-    goto("/compare")
-    check("Short earns $7.50 more per order.")
-    for width in [320, 390, 768, 1440]:
-        t.set_viewport_size(dict(width=width, height=910))
-        assert t.evaluate("document.body.scrollWidth") == width
-    if opt.emulators:
-        goto("/account")
-        click("Sign out")
-        check("Sign in")
-        goto("/saved")
-        check("Save your first scenario")
-        goto("/account")
-        field("email", email)
-        field("password", password)
-        click("Sign in")
-        check("Sign out")
-        print("Signed out and back in")
-    goto("/saved")
-    check("Standard")
-    t.get_by_role("link", name="Edit").first.click()
-    click("Save changes")
-    t.get_by_placeholder("Ceramic mug · small box").fill("New name")
-    click("Update scenario")
-    t.wait_for_url("**/saved")
-    check("New name")
-    for name in ["New name", "Standard"]:
-        click("Delete " + name)
-        click("Delete")
-        expect(t.get_by_role("dialog")).not_to_be_visible()
-    check("Save your first scenario")
+    page("/")
+    tab("Client Excel Output")
+    expect(t.get_by_text("785.50 CY", exact=True)).to_be_visible()
+    tab("Bluebeam & QA")
+    tab("Margin Shield")
+    for field, val in [
+        ("name", "Test estimator"),
+        ("company", "QA Sample"),
+        ("email", "qa@example.test"),
+        ("due", "2099-01-01"),
+        ("software", "Bluebeam"),
+    ]:
+        t.locator("input[name=" + field + "]").fill(val)
+    t.locator("[name=bids]").select_option(index=1)
+    button("Request 48-Hour Bid Test").click()
+    expect(
+        t.get_by_text("Demo form validated" if demo else "Bid test requested")
+    ).to_be_visible()
+    print(
+        "Demo form validation passed" if demo else "Marketing and lead capture passed"
+    )
+    page("/login")
+    t.get_by_role("button", name="Lone Star Concrete").click()
+    t.wait_for_url("**/portal")
+    t.get_by_text("New Bid Package").click()
+    for key, v in [
+        ("title", "QA workflow test"),
+        ("gc", "Summit"),
+        ("location", "Dallas, TX"),
+        ("due", "2099-01-01T09:00"),
+    ]:
+        t.locator("[name=" + key + "]").fill(v)
+    button("Add documents").click()
+    for k, n in [
+        ("drawings", "Drawings"),
+        ("specs", "Project Manual"),
+        ("addenda", "Addendum 01"),
+    ]:
+        t.locator("[name=" + k + "]").set_input_files(root / (n + ".pdf"))
+    button("Submit bid package").click()
+    t.wait_for_url("**/portal/projects/*")
+    id = t.url.split("/")[-1]
+    print("Intake passed", id)
+    login("engineer")
+    page("/workbench/projects/" + id)
+    expect(t.get_by_text("Sheet index")).to_be_visible(timeout=45000)
+    t.wait_for_function('document.querySelector("canvas")?.width > 400')
+    for width in (375, 1440):
+        t.set_viewport_size({"width": width, "height": 960})
+        t.wait_for_function("document.body.scrollWidth === innerWidth")
+        t.wait_for_function(
+            "document.querySelector('canvas').getBoundingClientRect().width < innerWidth / (innerWidth > 1024 ? 2 : 1)"
+        )
+    tab("Margin Shield")
+    t.get_by_role("button", name="Project Manual.pdf · 03 30 00").first.click()
+    expect(t.get_by_text("p. 22 / 25", exact=True)).to_be_visible()
+    print("PDF citation passed")
+    for i in range(4):
+        act("risk", lambda i=i: button("Approve").nth(i).click())
+    tab("Schedules")
+    expect(t.get_by_text("2.07 CY", exact=False).first).to_be_visible()
+    tab("Sheets")
+    for i in range(6):
+        if i == 4:
+            for n, v in [
+                ("Sheet #", "S3.01"),
+                ("Title", "Pier Details"),
+                ("Scale", '1/32" = 1\'-0"'),
+            ]:
+                t.get_by_label(n, exact=True).nth(i).fill(v)
+        t.get_by_label("Scale calibrated").nth(i).check()
+        act("sheet", button("Save sheet").nth(i).click)
+    tab("Bluebeam & Excel")
+    t.locator("input[name=marked]").set_input_files(root / "Marked Plans.pdf")
+    t.locator("input[name=export]").set_input_files(root / "Bluebeam.csv")
+    act("upload", button("Upload & recalculate").click)
+    act("compile", button("Compile Deliverables").click)
+    expect(t.get_by_text("8-point QA sign-off")).to_be_visible()
+    t.get_by_label("Calibration reference grid").fill("S1.01 Grid A-B = 28'-0\"")
+    for i in range(7):
+        t.get_by_role("checkbox").nth(i).check()
+    expect(button("Sign & deliver · 7/8")).to_be_disabled()
+    t.get_by_role("checkbox").nth(7).check()
+    act("deliver", button("Sign & deliver · 8/8").click)
+    login("client")
+    page("/portal/projects/" + id)
+    with t.expect_download() as download:
+        t.get_by_text("Download ZIP bundle").click()
+    assert download.value.path().stat().st_size > 5000
     assert not errors, errors
-    print("CSV, comparison, edit, delete passed on", base)
+    print("Schedules, calibration, upload, release and client download passed")

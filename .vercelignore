@@ -1,7 +1,9 @@
 .agents
-dist
+.venv
+.data
 *.log
 .env*
-tests
-.firebase
 !.env.example
+tests
+.pytest_cache
+.ruff_cache
