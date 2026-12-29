@@ -381,13 +381,13 @@ def extract(docs, pages, metrics=None):
                     strengths.setdefault(subject, {})[d["kind"]] = (strength[1], c)
                 if d["kind"] != "addenda":
                     baseline.setdefault(c["section"], []).append(c)
-                if re.search(
-                    r"mockup|liquidated damages|mock-up|retainage|prevailing wage",
-                    line,
-                    re.I,
-                ):
+                terms = re.findall(
+                    r"mock-?up|liquidated damages|retainage|prevailing wage",
+                    line.lower(),
+                )
+                if terms:
                     add(
-                        "Contract requirement · " + line[:72],
+                        "Contract requirement · " + " and ".join(dict.fromkeys(terms)),
                         "DIV 01 TRAP",
                         "Confirm applicability, acceptance criteria and responsible party for this requirement.",
                         [c],
@@ -424,7 +424,8 @@ def extract(docs, pages, metrics=None):
                         if len(matches) == 1:
                             evidence.append(matches[0])
                     add(
-                        "Addendum revision · " + line[:85],
+                        "Addendum revision · "
+                        + (line.strip() if len(line.strip()) <= 110 else c["section"]),
                         "ADDENDUM",
                         "Confirm revised extents and whether reinforcement changes with this revision.",
                         evidence,
@@ -435,7 +436,8 @@ def extract(docs, pages, metrics=None):
                     re.I,
                 ):
                     add(
-                        "Concrete requirement · " + line[:68],
+                        "Concrete requirement · "
+                        + (line.strip() if len(line.strip()) <= 110 else c["section"]),
                         "PARAMETER",
                         "Please confirm the governing material requirement and installation limits.",
                         [c],

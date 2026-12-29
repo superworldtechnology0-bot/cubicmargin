@@ -275,3 +275,21 @@ def test_private_storage_confirmation(monkeypatch):
     f.file_size_bytes += 1
     with pytest.raises(ValueError, match="size"):
         storage.confirm("a", f)
+
+
+def test_finding_headings_preserve_complete_clauses_and_verbatim_evidence():
+    from backend.documents import extract
+
+    sources = [{"id": "manual", "name": "Project Manual.pdf", "kind": "specs"}]
+    pages = {
+        "manual": {
+            "18": "SECTION 01 10 00\n" + fx.TRAP,
+            "22": "SECTION 03 30 00\n" + fx.SPEC,
+        }
+    }
+    trap, material = extract(sources, pages)
+    assert trap["title"] == "Contract requirement · mockup and liquidated damages"
+    assert material["title"].endswith(fx.SPEC)
+    for finding, quote in [(trap, fx.TRAP), (material, fx.SPEC)]:
+        assert finding["verified"]
+        assert finding["citations"][0]["quote"] == quote
