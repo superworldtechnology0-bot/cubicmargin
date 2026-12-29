@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import tempfile
+import time
 from base64 import b64decode, b64encode
 from io import BytesIO
 from pathlib import Path
@@ -67,7 +68,19 @@ if enabled:
             return template
 
     def persist(owner, secret, raw, version):
-        # Publish the manifest last. Eviction of any part invalidates the workspace.
+        # A normal Apex session fits in one cache item. Publish data and
+        # version atomically so a follow-up read never waits on a second key.
+        if len(raw) <= chunk:
+            cache.set(
+                owner,
+                {
+                    "secret": secret,
+                    "version": version,
+                    "archive": b64encode(raw).decode(),
+                },
+                {"ttl": ttl},
+            )
+            return
         parts = []
         for pos in range(0, len(raw), chunk):
             part = raw[pos : pos + chunk]
@@ -80,8 +93,15 @@ if enabled:
 
     def restore(manifest, folder):
         buf = BytesIO()
-        for key in manifest["parts"]:
+        if "archive" in manifest:
+            buf.write(b64decode(manifest["archive"]))
+        for key in manifest.get("parts", []):
             part = cache.get(key)
+            for delay in (0.08, 0.2, 0.45, 0.8):
+                if isinstance(part, str):
+                    break
+                time.sleep(delay)
+                part = cache.get(key)
             if not isinstance(part, str):
                 return False
             buf.write(b64decode(part))
@@ -158,6 +178,13 @@ if enabled:
                 if re.fullmatch(r"[a-f0-9]{64}", owner)
                 else None
             )
+            if owner and re.fullmatch(r"[a-f0-9]{64}", owner) and not manifest:
+                # One worker may see a cache miss just after a login or grant.
+                for delay in (0.12, 0.3, 0.6):
+                    await asyncio.sleep(delay)
+                    manifest = await asyncio.to_thread(cache.get, owner)
+                    if manifest:
+                        break
             # A request following a successful save must never restore an
             # earlier copy while a regional cache write is propagating.
             cursor = req.cookies.get("cm_version", "")
