@@ -1,8 +1,10 @@
+import hashlib
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from api.demo import app
+from api.demo import app, cache
 
 # Check that independent browsers cannot share an uploaded bid.
 with (
@@ -48,6 +50,11 @@ with (
     assert y.get(route("/projects/" + a)).status_code == 404
     p = x.get(route("/projects/" + a)).raise_for_status().json()
     assert p["status"] == "AI_READY_FOR_QA"
+    # Even after adding a second Apex bid, revisions must be atomic.
+    owner = hashlib.sha256(x.cookies["cm_preview"].encode()).hexdigest()
+    snapshot = cache.get(owner)
+    assert "archive" in snapshot and "parts" not in snapshot
+    assert len(json.dumps(snapshot).encode()) < 2_000_000
     print("Session isolation verified and ready,", len(p["sheets"]), len(p["risks"]))
     client(x, "login", {"account": "client"})
     token = client(x, "/projects/apex/share", {})["token"]

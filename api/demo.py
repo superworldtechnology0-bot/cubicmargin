@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import os
 import re
 import tempfile
@@ -44,16 +45,31 @@ if enabled:
     # holds a random HttpOnly capability. Its digest is only a lookup key.
     cache = RuntimeCache(namespace="cm-demo-v2", strict=bool(os.getenv("VERCEL")))
     ttl = 12 * 3600
-    chunk = 640 * 1024
+    # Leave room for the base64 expansion and JSON inside the 2 MB item limit.
+    chunk = 1_450_000
     lock = asyncio.Lock()
     template: bytes | None = None
 
     def pack(folder):
         out = BytesIO()
         with ZipFile(out, "w", compression=ZIP_DEFLATED, compresslevel=2) as z:
+            # The sample bid and newly imported bids often share large files.
+            # Keep a single copy per workspace, with distinct object IDs on restore.
+            seen = {}
+            aliases = {}
+            z.write(folder / "starter.db", "starter.db")
             for f in folder.iterdir():
-                if re.fullmatch(r"starter\.db|[a-f0-9]{32}", f.name):
+                if not re.fullmatch(r"[a-f0-9]{32}", f.name):
+                    continue
+                with f.open("rb") as source:
+                    digest = hashlib.file_digest(source, "sha256").digest()
+                if digest in seen:
+                    aliases[f.name] = seen[digest]
+                else:
+                    seen[digest] = f.name
                     z.write(f, f.name)
+            if aliases:
+                z.writestr("aliases.json", json.dumps(aliases))
         return out.getvalue()
 
     async def starter():
@@ -106,10 +122,22 @@ if enabled:
                 return False
             buf.write(b64decode(part))
         with ZipFile(buf) as z:
+            aliases = {}
             for name in z.namelist():
+                if name == "aliases.json":
+                    aliases = json.loads(z.read(name))
+                    continue
                 if not re.fullmatch(r"starter\.db|[a-f0-9]{32}", name):
                     return False
                 (folder / name).write_bytes(z.read(name))
+            for name, target in aliases.items():
+                if not all(
+                    re.fullmatch(r"[a-f0-9]{32}", key) for key in (name, target)
+                ):
+                    return False
+                if target not in z.NameToInfo or name in z.NameToInfo:
+                    return False
+                (folder / name).write_bytes((folder / target).read_bytes())
         return True
 
     class Sandbox:
