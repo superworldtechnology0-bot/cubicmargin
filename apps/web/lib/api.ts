@@ -1,3 +1,4 @@
+import { newestProject } from "./revision";
 import { useQuery } from "@tanstack/react-query";
 export type Person = {
   direct?: boolean;
@@ -170,6 +171,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
 export function useData<T>(path: string, poll = false) {
   return useQuery<T>({
     queryKey: [path],
+    structuralSharing: path.startsWith("/projects/")
+      ? newestProject
+      : undefined,
     queryFn: () => api<T>(path),
     staleTime: path === "/me" || path === "/tools" ? 60_000 : 0,
     refetchInterval: poll

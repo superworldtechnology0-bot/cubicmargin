@@ -66,7 +66,7 @@ if enabled:
                 template = pack(root)
             return template
 
-    def persist(owner, secret, raw):
+    def persist(owner, secret, raw, version):
         # Publish the manifest last. Eviction of any part invalidates the workspace.
         parts = []
         for pos in range(0, len(raw), chunk):
@@ -74,7 +74,9 @@ if enabled:
             key = token_hex(24)
             cache.set(key, b64encode(part).decode(), {"ttl": ttl})
             parts.append(key)
-        cache.set(owner, {"secret": secret, "parts": parts}, {"ttl": ttl})
+        cache.set(
+            owner, {"secret": secret, "parts": parts, "version": version}, {"ttl": ttl}
+        )
 
     def restore(manifest, folder):
         buf = BytesIO()
@@ -156,6 +158,22 @@ if enabled:
                 if re.fullmatch(r"[a-f0-9]{64}", owner)
                 else None
             )
+            # A request following a successful save must never restore an
+            # earlier copy while a regional cache write is propagating.
+            cursor = req.cookies.get("cm_version", "")
+            if path != "share" and re.fullmatch(r"[0-9]{1,12}", cursor) and manifest:
+                for delay in (0.08, 0.2, 0.45, 0.8):
+                    if manifest.get("version", 0) >= int(cursor):
+                        break
+                    await asyncio.sleep(delay)
+                    manifest = await asyncio.to_thread(cache.get, owner) or manifest
+                if manifest.get("version", 0) < int(cursor):
+                    return await JSONResponse(
+                        {
+                            "detail": "Waiting for the latest saved review. Please retry."
+                        },
+                        503,
+                    )(scope, receive, send)
             if not manifest and path == "login":
                 browser = token_hex(32)
                 owner = hashlib.sha256(browser.encode()).hexdigest()
@@ -173,6 +191,16 @@ if enabled:
             scope.update(cm_workspace=owner, cm_signing_key=secret)
             messages = []
 
+            async def publish(raw):
+                version = manifest.get("version", 0) + 1 if manifest else 1
+                await asyncio.to_thread(persist, owner, secret, raw, version)
+                messages[0]["headers"].append(
+                    (
+                        b"set-cookie",
+                        f"cm_version={version}; HttpOnly; Secure; Path=/; Max-Age={ttl}; SameSite=Lax".encode(),
+                    )
+                )
+
             async def collect(message):
                 if message["type"] == "http.response.start":
                     message["headers"].append((b"cache-control", b"private, no-store"))
@@ -188,7 +216,7 @@ if enabled:
             if path in {"login", "me", "measure", "tools"}:
                 await service(scope, receive, collect)
                 if not manifest and messages[0]["status"] == 200:
-                    await asyncio.to_thread(persist, owner, secret, await starter())
+                    await publish(await starter())
             else:
                 with tempfile.TemporaryDirectory() as scratch:
                     folder = Path(scratch)
@@ -226,7 +254,7 @@ if enabled:
                                 },
                                 413,
                             )(scope, receive, send)
-                        await asyncio.to_thread(persist, owner, secret, raw)
+                        await publish(raw)
             for message in messages:
                 await send(message)
 

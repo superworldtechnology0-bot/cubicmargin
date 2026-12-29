@@ -958,6 +958,7 @@ function Workspace({ p }: { p: Project }) {
         b instanceof FormData
           ? await trainingUpload<Project>(route, b, report)
           : await api<Project>(route, b);
+      await cache.cancelQueries({ queryKey: [path], exact: true });
       setGrid(updated.grid || "");
       cache.setQueryData([path], updated);
       mark(Array(8).fill(false));
@@ -974,6 +975,11 @@ function Workspace({ p }: { p: Project }) {
       if (verb === "compile" || verb === "deliver") open("QA Sign-Off");
       return true;
     } catch (e) {
+      if (message(e).includes("Project changed")) {
+        mark(Array(8).fill(false));
+        setGrid("");
+        await cache.invalidateQueries({ queryKey: [path], exact: true });
+      }
       warn(message(e));
       flash(message(e), true);
       return false;

@@ -1,4 +1,5 @@
 "use client";
+import { newestProject } from "@/lib/revision";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,6 +27,7 @@ export function Palette() {
     : "";
   const { data: p } = useQuery({
     queryKey: [project],
+    structuralSharing: newestProject,
     queryFn: () => api<Project>(project),
     enabled: !!project && open,
   });

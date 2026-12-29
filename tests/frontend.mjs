@@ -47,3 +47,21 @@ for (const [field, val] of Object.entries({
   test("Reject invalid " + field, () =>
     assert.equal(lead.safeParse({ ...input, [field]: val }).success, false),
   );
+
+import { newestProject } from "../apps/web/lib/revision.ts";
+const saved = { id: "local-review", revision: 18, calibrated: 6 };
+test("A late poll cannot undo the last successful save", () =>
+  assert.equal(
+    newestProject(saved, { ...saved, revision: 17, calibrated: 5 }),
+    saved,
+  ));
+test("Later revisions and same-revision progress updates remain visible", () => {
+  for (const revision of [18, 19]) {
+    const refresh = { ...saved, revision, progress: 100 };
+    assert.equal(newestProject(saved, refresh), refresh);
+  }
+});
+test("A different project has an independent revision sequence", () => {
+  const other = { id: "another-review", revision: 1 };
+  assert.equal(newestProject(saved, other), other);
+});
