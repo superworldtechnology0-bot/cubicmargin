@@ -57,7 +57,7 @@ if enabled:
         async def __call__(self, scope, receive, send):
             if scope["type"] != "http":
                 return await self.app(scope, receive, send)
-            req = Request(scope,receive)
+            req = Request(scope, receive)
             path = req.query_params.get("route", "").lstrip("/")
             if path.split("/")[0] not in {
                 "share",
