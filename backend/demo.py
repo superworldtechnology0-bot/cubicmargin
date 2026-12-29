@@ -103,9 +103,14 @@ def account(name):
     return dict(role=role, name=person, org=org)
 
 
+def signer(req):
+    key = req.scope.get("cm_signing_key")
+    return URLSafeTimedSerializer(key, salt="cm-session") if key else tokens
+
+
 def user(req: Request):
     try:
-        return account(tokens.loads(req.cookies.get("cm", ""), max_age=43200))
+        return account(signer(req).loads(req.cookies.get("cm", ""), max_age=43200))
     except (KeyError, TypeError, BadSignature):
         raise HTTPException(401, "Please sign in")
 
@@ -153,7 +158,7 @@ def accounts():
 
 
 @app.post("/login")
-def login(body: dict, response: Response):
+def login(body: dict, response: Response, req: Request):
     key = str(body.get("account", ""))
     pw = os.getenv("CM_PASSWORD_" + key.upper(), "") if key in PEOPLE else ""
     if key not in PEOPLE or (
@@ -168,9 +173,9 @@ def login(body: dict, response: Response):
         raise HTTPException(401, "Invalid login")
     response.set_cookie(
         "cm",
-        tokens.dumps(key),
+        signer(req).dumps(key),
         httponly=True,
-        secure=not DEMO,
+        secure=not DEMO or bool(req.scope.get("cm_workspace")),
         samesite="lax",
         max_age=43200,
     )
@@ -586,17 +591,27 @@ async def share(id: str, req: Request, u=Depends(user), db=Depends(database)):
         r.data = dict(r.data, access={})
         await db.commit()
         return {"revoked": True}
-    token, state = rel.issue(SECRET, r.org, id, req.scope.get("cm_workspace", ""))
+    owner = req.scope.get("cm_workspace", "")
+    token, state = rel.issue(req.scope.get("cm_signing_key", SECRET), r.org, id, owner)
     r.data = dict(r.data, access=state)
     await db.commit()
-    return {"token": token, "expires": state["expires"]}
+    return {
+        "token": (owner + "~" if owner else "") + token,
+        "expires": state["expires"],
+    }
 
 
 @app.post("/share")
-async def read_share(b: dict, db=Depends(database)):
+async def read_share(b: dict, req: Request, db=Depends(database)):
     try:
         token = b.get("token", "")
-        org, pid, _, _ = rel.decode_link(SECRET, token)
+        if req.scope.get("cm_workspace"):
+            token = token.partition("~")[2]
+        org, pid, _, owner = rel.decode_link(
+            req.scope.get("cm_signing_key", SECRET), token
+        )
+        if owner != req.scope.get("cm_workspace", ""):
+            raise ValueError()
     except ValueError:
         raise HTTPException(404, "Link expired or revoked") from None
     r = await db.get(Record, pid)

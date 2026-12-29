@@ -12,6 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.pool import NullPool
 
 ROOT = Path(os.getenv("CM_DATA", ".data")).resolve()
+request_root = ContextVar("request_root", default=ROOT)
 ROOT.mkdir(parents=True, exist_ok=True)
 URL = (
     os.getenv("DATABASE_URL", f"sqlite+aiosqlite:///{ROOT}/bids.sqlite")
@@ -67,7 +68,7 @@ def put(content):
     if BUCKET:
         s3().put_object(Bucket=BUCKET, Key="private/" + key, Body=content)
     else:
-        f = ROOT / key
+        f = request_root.get() / key
         f.write_bytes(content)
         f.chmod(0o600)
     return key
@@ -78,7 +79,7 @@ def get(key):
         raise ValueError("Invalid file ID")
     if BUCKET:
         return s3().get_object(Bucket=BUCKET, Key="private/" + key)["Body"].read()
-    return (ROOT / key).read_bytes()
+    return (request_root.get() / key).read_bytes()
 
 
 async def items(db, kind, org=None):

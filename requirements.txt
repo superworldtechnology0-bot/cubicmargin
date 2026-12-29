@@ -13,3 +13,5 @@ defusedxml>=0.7
 httpx>=0.28,<1
 itsdangerous>=2.2
 tzdata
+
+vercel-cache==0.9.1

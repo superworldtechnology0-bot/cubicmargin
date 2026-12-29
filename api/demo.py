@@ -1,11 +1,15 @@
-"""Disposable Vercel demo. Never connect the public demo to hosted customer data."""
+"""Isolated, disposable training workspaces. Never enabled for a production API."""
 
 import asyncio
+import hashlib
 import os
-import shutil
+import re
 import tempfile
+from base64 import b64decode, b64encode
+from io import BytesIO
 from pathlib import Path
 from secrets import token_hex
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -19,7 +23,6 @@ enabled = (
     and os.getenv("CM_DEMO", "1") == "1"
 )
 if enabled:
-    # A fresh directory per worker. Use an independent SQLite copy per browser.
     root = Path(tempfile.mkdtemp(prefix="cm-demo-"))
     os.environ.update(
         CM_DATA=str(root),
@@ -30,25 +33,62 @@ if enabled:
         RESEND_API_KEY="",
         CM_SESSION_KEY=token_hex(32),
     )
-    from itsdangerous import BadSignature
+    from vercel.cache import RuntimeCache, RuntimeCacheError
 
     from backend.main import app as service
-    from backend.main import tokens
     from backend.service import seed
-    from backend.store import Base, engine, request_engine, session
+    from backend.store import Base, engine, request_engine, request_root, session
 
+    # Vercel can route successive requests to different workers. The browser
+    # holds a random HttpOnly capability. Its digest is only a lookup key.
+    cache = RuntimeCache(namespace="cm-demo-v2", strict=bool(os.getenv("VERCEL")))
+    ttl = 12 * 3600
+    chunk = 640 * 1024
     lock = asyncio.Lock()
-    initialized = False
+    template: bytes | None = None
+
+    def pack(folder):
+        out = BytesIO()
+        with ZipFile(out, "w", compression=ZIP_DEFLATED, compresslevel=2) as z:
+            for f in folder.iterdir():
+                if re.fullmatch(r"starter\.db|[a-f0-9]{32}", f.name):
+                    z.write(f, f.name)
+        return out.getvalue()
 
     async def starter():
-        global initialized
+        global template
         async with lock:
-            if not initialized:
+            if template is None:
                 async with engine.begin() as conn:
                     await conn.run_sync(Base.metadata.create_all)
                 async with session() as db:
                     await seed(db)
-                initialized = True
+                template = pack(root)
+            return template
+
+    def persist(owner, secret, raw):
+        # Publish the manifest last. Eviction of any part invalidates the workspace.
+        parts = []
+        for pos in range(0, len(raw), chunk):
+            part = raw[pos : pos + chunk]
+            key = token_hex(24)
+            cache.set(key, b64encode(part).decode(), {"ttl": ttl})
+            parts.append(key)
+        cache.set(owner, {"secret": secret, "parts": parts}, {"ttl": ttl})
+
+    def restore(manifest, folder):
+        buf = BytesIO()
+        for key in manifest["parts"]:
+            part = cache.get(key)
+            if not isinstance(part, str):
+                return False
+            buf.write(b64decode(part))
+        with ZipFile(buf) as z:
+            for name in z.namelist():
+                if not re.fullmatch(r"starter\.db|[a-f0-9]{32}", name):
+                    return False
+                (folder / name).write_bytes(z.read(name))
+        return True
 
     class Sandbox:
         def __init__(self, app):
@@ -57,6 +97,17 @@ if enabled:
         async def __call__(self, scope, receive, send):
             if scope["type"] != "http":
                 return await self.app(scope, receive, send)
+            try:
+                await self.process(scope, receive, send)
+            except RuntimeCacheError:
+                await JSONResponse(
+                    {
+                        "detail": "Training workspace temporarily unavailable. Try again."
+                    },
+                    503,
+                )(scope, receive, send)
+
+        async def process(self, scope, receive, send):
             req = Request(scope, receive)
             path = req.query_params.get("route", "").lstrip("/")
             if path.split("/")[0] not in {
@@ -81,20 +132,16 @@ if enabled:
                 root_path="",
                 query_string=b"",
             )
+            if path in {"accounts", "logout"}:
+                return await service(scope, receive, send)
             browser = req.cookies.get("cm_preview", "")
+            owner = hashlib.sha256(browser.encode()).hexdigest() if browser else ""
             if path == "share":
-                from backend.release import decode_link
-
                 try:
-                    grant = (await req.json())["token"]
-                    _, _, _, owner = decode_link(os.environ["CM_SESSION_KEY"], grant)
-                    if not owner or not owner.isalnum():
-                        raise ValueError()
-                    browser = tokens.dumps({"workspace": owner})
+                    token = (await req.json())["token"]
+                    owner = token.split("~", 1)[0] if isinstance(token, str) else ""
                 except (ValueError, KeyError, TypeError):
-                    return await JSONResponse(
-                        {"detail": "Link expired or revoked"}, 404
-                    )(scope, receive, send)
+                    owner = ""
 
                 async def replay():
                     return {
@@ -104,46 +151,83 @@ if enabled:
                     }
 
                 receive = replay
-
-            try:
-                identity = tokens.loads(browser, max_age=43200)
-                if not isinstance(identity, dict) or "workspace" not in identity:
-                    raise BadSignature("Unknown workspace")
-                key = identity["workspace"]
-            except BadSignature:
-                if path not in {"login", "accounts"}:
+            manifest = (
+                await asyncio.to_thread(cache.get, owner)
+                if re.fullmatch(r"[a-f0-9]{64}", owner)
+                else None
+            )
+            if not manifest and path == "login":
+                browser = token_hex(32)
+                owner = hashlib.sha256(browser.encode()).hexdigest()
+                secret = token_hex(32)
+            elif not isinstance(manifest, dict):
+                if path == "share":
                     return await JSONResponse(
-                        {"detail": "Please sign in to the temporary demo"}, 401
+                        {"detail": "Link expired or revoked"}, 404
                     )(scope, receive, send)
-                key = token_hex(20)
-                browser = tokens.dumps({"workspace": key})
+                return await JSONResponse(
+                    {"detail": "Please sign in to the temporary demo"}, 401
+                )(scope, receive, send)
+            else:
+                secret = manifest["secret"]
+            scope.update(cm_workspace=owner, cm_signing_key=secret)
+            messages = []
 
-            async def private(message):
+            async def collect(message):
                 if message["type"] == "http.response.start":
-                    headers = message["headers"]
-                    headers.append((b"cache-control", b"private, no-store"))
-                    if path == "login":
-                        headers.append(
+                    message["headers"].append((b"cache-control", b"private, no-store"))
+                    if path == "login" and message["status"] == 200:
+                        message["headers"].append(
                             (
                                 b"set-cookie",
-                                f"cm_preview={browser}; HttpOnly; Secure; Path=/; Max-Age=43200; SameSite=Lax".encode(),
+                                f"cm_preview={browser}; HttpOnly; Secure; Path=/; Max-Age={ttl}; SameSite=Lax".encode(),
                             )
                         )
-                await send(message)
+                messages.append(message)
 
-            if path in {"accounts", "login", "logout", "me"}:
-                return await service(scope, receive, private)
-            scope["cm_workspace"] = key
-            await starter()
-            dest = root / (key + ".db")
-            if not dest.exists():
-                shutil.copyfile(root / "starter.db", dest)
-            db = create_async_engine(f"sqlite+aiosqlite:///{dest}", poolclass=NullPool)
-            state = request_engine.set(db)
-            try:
-                await service(scope, receive, private)
-            finally:
-                request_engine.reset(state)
-                await db.dispose()
+            if path in {"login", "me", "measure", "tools"}:
+                await service(scope, receive, collect)
+                if not manifest and messages[0]["status"] == 200:
+                    await asyncio.to_thread(persist, owner, secret, await starter())
+            else:
+                with tempfile.TemporaryDirectory() as scratch:
+                    folder = Path(scratch)
+                    if not await asyncio.to_thread(restore, manifest, folder):
+                        return await JSONResponse(
+                            {
+                                "detail": "Temporary workspace expired. Start a new demo."
+                            },
+                            410,
+                        )(scope, receive, send)
+                    db = create_async_engine(
+                        f"sqlite+aiosqlite:///{folder}/starter.db", poolclass=NullPool
+                    )
+                    state = request_engine.set(db)
+                    files = request_root.set(folder)
+                    try:
+                        # Finish background indexing before publishing a project ID.
+                        await service(scope, receive, collect)
+                    finally:
+                        request_root.reset(files)
+                        request_engine.reset(state)
+                        await db.dispose()
+                    if (
+                        req.method == "POST"
+                        and path != "share"
+                        and path != "preview"
+                        and not path.endswith("/dry-run")
+                        and messages[0]["status"] < 300
+                    ):
+                        raw = await asyncio.to_thread(pack, folder)
+                        if len(raw) > 16 * 1024 * 1024:
+                            return await JSONResponse(
+                                {
+                                    "detail": "Training workspace full. Use the Apex sample in a new private window."
+                                },
+                                413,
+                            )(scope, receive, send)
+                        await asyncio.to_thread(persist, owner, secret, raw)
+            for message in messages:
+                await send(message)
 
     app.add_middleware(Sandbox)
