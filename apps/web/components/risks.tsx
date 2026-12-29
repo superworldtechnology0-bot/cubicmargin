@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { Project, Risk, Citation, fileUrl } from "@/lib/api";
-import { ExternalLink } from "lucide-react";
+import { copyText } from "./release";
+import { Copy, ExternalLink } from "lucide-react";
 export function Finding({
   p,
   r,
@@ -12,7 +13,7 @@ export function Finding({
   jump?: (c: Citation) => void;
 }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 min-w-0">
       <div className="flex flex-wrap gap-2">
         <span
           className={
@@ -32,7 +33,7 @@ export function Finding({
         {jump && <span className="over self-center">{r.state}</span>}
       </div>
       <h3 className="text-base">{r.title}</h3>
-      {r.description && r.category === "ADDENDUM" && (
+      {r.description && r.description !== r.title && (
         <p className="mono text-sm">{r.description}</p>
       )}
       {r.impact && <p className="muted">{r.impact}</p>}
@@ -54,7 +55,7 @@ export function Finding({
               </button>
             ) : (
               <a
-                className="link mono text-xs"
+                className="link mono text-xs break-words"
                 href={fileUrl(p.id, c.file) + "#page=" + c.page}
                 target="_blank"
                 rel="noreferrer"
@@ -62,7 +63,9 @@ export function Finding({
                 {label}
               </a>
             )}
-            <blockquote className="text-slate-600 mt-1">“{c.quote}”</blockquote>
+            <blockquote className="text-slate-600 mt-1 break-words whitespace-pre-line">
+              “{c.quote}”
+            </blockquote>
           </div>
         );
       })}
@@ -70,6 +73,16 @@ export function Finding({
         <strong>Draft RFI · </strong>
         {r.rfi}
       </p>
+      {!jump && r.rfi && (
+        <button
+          type="button"
+          className="link w-fit text-sm gap-2"
+          onClick={() => copyText(r.rfi)}
+        >
+          <Copy size={15} />
+          Copy Pre-Bid RFI
+        </button>
+      )}
     </div>
   );
 }
@@ -79,14 +92,31 @@ export function Log({ p }: { p: Project }) {
   const rows = p.risks.filter(
     (r) =>
       (!severity || r.severity === severity) &&
-      JSON.stringify(r).toLowerCase().includes(q.toLowerCase()),
+      [
+        r.title,
+        r.description,
+        r.impact,
+        r.category,
+        r.severity,
+        r.rfi,
+        ...r.citations.flatMap((c) => [
+          c.quote,
+          c.section,
+          "p. " + c.page,
+          p.docs.find((d) => d.id === c.file)?.name,
+        ]),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase().trim()),
   );
   return (
     <div>
       <div className="between my-6">
         <h2>Spec &amp; Addendum Risk Log</h2>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 w-full sm:w-96">
           <input
+            value={q}
             placeholder="Search findings…"
             type="search"
             aria-label="Search findings"
@@ -94,10 +124,11 @@ export function Log({ p }: { p: Project }) {
           />
           <select
             aria-label="Filter by severity"
+            value={severity}
             onChange={(e) => change(e.target.value)}
           >
             <option value="">All risks</option>
-            {["CRITICAL", "HIGH", "INFO"].map((s) => (
+            {["CRITICAL", "HIGH", "MEDIUM", "INFO"].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -109,7 +140,26 @@ export function Log({ p }: { p: Project }) {
             <Finding p={p} r={r} />
           </article>
         ))}
-        {!rows.length && <p>No matching findings.</p>}
+        {!rows.length && (
+          <div className="panel col-span-full between">
+            <p className="muted">
+              {p.risks.length
+                ? "No matching findings."
+                : "No open risks after engineering review."}
+            </p>
+            {(q || severity) && (
+              <button
+                className="link text-sm"
+                onClick={() => {
+                  set("");
+                  change("");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

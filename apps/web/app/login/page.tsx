@@ -43,13 +43,13 @@ export default function Login() {
             <h1 className="text-3xl">Sign in to CubicMargin</h1>
           </div>
           {!data ? (
-            (error?.message ?? <Loading label="Loading sign-in…" />)
+            (error?.message ?? <Loading kind="form" label="Loading sign-in…" />)
           ) : data.demo ? (
             <>
               <p className="muted">
                 Choose a demo account. Use synthetic bid documents only.{" "}
                 {temporary &&
-                  "Your temporary workspace can reset when the server restarts."}
+                  "Training sessions last up to 12 hours. Sample data can expire earlier."}
               </p>
               {Object.entries(data.choices).map(([id, u]) => (
                 <Button
@@ -73,7 +73,7 @@ export default function Login() {
                         ? "Senior Civil QA Engineer"
                         : u.org}
                     <span className="block muted text-xs">
-                      {u.name} · {u.role}
+                      {u.name} · {u.role.replaceAll("_", " ")}
                     </span>
                   </span>
                   <ArrowRight />

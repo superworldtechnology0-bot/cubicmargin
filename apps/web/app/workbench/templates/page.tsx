@@ -4,7 +4,12 @@ import { DryTable, Dry, flash } from "@/components/release";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, message, useData, Template, Tools } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Meter, upload, type Progress } from "@/components/upload";
+import {
+  Meter,
+  upload,
+  trainingUpload,
+  type Progress,
+} from "@/components/upload";
 import Link from "next/link";
 type Preview = { sheets: Record<string, string[][]>; keys: string[] };
 export default function Templates() {
@@ -109,10 +114,11 @@ export default function Templates() {
                     ? await upload(file, "CLIENT_TEMPLATE", report)
                     : null;
                   remember(ticket?.file_id || "");
-                  const p = await api<Preview>(
-                    "/preview",
-                    ticket ? { file_id: ticket.file_id } : data,
-                  );
+                  const p = ticket
+                    ? await api<Preview>("/preview", {
+                        file_id: ticket.file_id,
+                      })
+                    : await trainingUpload<Preview>("/preview", data, report);
                   set(p);
                   choose(Object.keys(p.sheets)[0]);
                 } catch (ex) {
@@ -201,7 +207,15 @@ export default function Templates() {
             {Object.keys(mapping).length > 0 && (
               <DryTable value={test.data} error={test.error} />
             )}
-            <div className="table-scroll max-h-[72vh]">
+            <p className="muted text-xs">
+              Preview shows the first 60 rows and 10 columns. Select a cell or
+              enter its full address. Shaded formulas are protected.
+            </p>
+            <div
+              className="table-scroll max-h-[65vh] workbook"
+              tabIndex={0}
+              aria-label="Worksheet preview"
+            >
               <table className="mono text-xs">
                 <thead className="sticky top-0">
                   <tr>
@@ -214,7 +228,7 @@ export default function Templates() {
                 <tbody>
                   {preview.sheets[sheet].map((row, i) => (
                     <tr key={i}>
-                      <th className="p-2">{i + 1}</th>
+                      <th className="p-2 sticky left-0">{i + 1}</th>
                       {row.map((cell, j) => {
                         const ref = String.fromCharCode(65 + j) + (i + 1);
                         return (
@@ -225,7 +239,7 @@ export default function Templates() {
                               type="button"
                               disabled={cell.startsWith("=")}
                               className={
-                                "text-left p-2 min-w-16 w-full min-h-9 whitespace-nowrap hover:bg-blue-50 disabled:bg-slate-100 disabled:text-slate-500 " +
+                                "text-left p-2 min-w-16 w-full min-h-9 whitespace-normal break-words hover:bg-blue-50 disabled:bg-slate-100 disabled:text-slate-500 " +
                                 (Object.values(mapping).includes(ref)
                                   ? "bg-blue-100"
                                   : "")
@@ -246,6 +260,13 @@ export default function Templates() {
         ) : (
           <div className="panel">
             <h2>Mapped workbooks</h2>
+            {!templates && (
+              <div
+                className="mt-4 h-16 bg-slate-100 animate-pulse rounded"
+                role="status"
+                aria-label="Loading templates"
+              />
+            )}
             {templates?.length === 0 && (
               <p className="muted mt-3">
                 Choose a client workbook to map your first quantity.

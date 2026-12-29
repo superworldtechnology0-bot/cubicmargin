@@ -3,8 +3,13 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, UploadCloud } from "lucide-react";
-import { Meter, startBid, type Progress } from "@/components/upload";
-import { temporary, Person, Template, api, message, useData } from "@/lib/api";
+import {
+  Meter,
+  startBid,
+  trainingUpload,
+  type Progress,
+} from "@/components/upload";
+import { temporary, Person, Template, message, useData } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 function Drop({ name, title }: { name: string; title: string }) {
   const { data: person } = useData<Person>("/me");
@@ -86,7 +91,7 @@ export default function Intake() {
           try {
             const result = person?.direct
               ? await startBid(body, report, track)
-              : await api<{ id: string }>("/projects", body);
+              : await trainingUpload<{ id: string }>("/projects", body, report);
             router.push("/portal/projects/" + result.id);
           } catch (ex) {
             say(message(ex));
@@ -162,6 +167,12 @@ export default function Intake() {
           </div>
         </div>
         <Meter value={progress} />
+        {!isPending && !templateError && !data?.length && (
+          <p className="note">
+            Your QA engineer needs to map a workbook before intake. Send the
+            blank Excel template through your agreed secure channel.
+          </p>
+        )}
         {templateError && (
           <p role="alert" className="error">
             Unable to load your templates.{" "}
@@ -187,7 +198,10 @@ export default function Intake() {
               disabled={busy}
               variant="outline"
               type="button"
-              onClick={() => set(1)}
+              onClick={() => {
+                set(1);
+                say("");
+              }}
             >
               Back
             </Button>

@@ -33,7 +33,12 @@ import {
   fileUrl,
   useData,
 } from "@/lib/api";
-import { Meter, upload, type Progress } from "@/components/upload";
+import {
+  Meter,
+  upload,
+  trainingUpload,
+  type Progress,
+} from "@/components/upload";
 import { Viewer, Position } from "@/components/viewer";
 import { Finding } from "@/components/risks";
 import { Badge } from "@/components/shell";
@@ -185,7 +190,7 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
         >
           <label>
             Finding
-            <input name="title" required defaultValue={r?.title} />
+            <textarea name="title" required rows={2} defaultValue={r?.title} />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label>
@@ -250,6 +255,7 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                     CSI or sheet #
                     <input
                       required
+                      className="mono"
                       value={c.section}
                       onChange={(e) => update({ section: e.target.value })}
                     />
@@ -392,10 +398,13 @@ function Shield({ p, act, jump }: Props) {
           <tbody>
             {p.risks.map((r) => (
               <tr key={r.id}>
-                <td className="p-2! text-xs">{r.category}</td>
+                <td className="p-2! text-xs">
+                  <span className="over">{r.category}</span>
+                  <p className="mt-1 font-medium break-words">{r.title}</p>
+                </td>
                 <td className="p-2!">
                   <button
-                    className="link text-xs"
+                    className="link mono text-xs"
                     onClick={() => jump(r.citations[0])}
                   >
                     {r.citations[0].section}
@@ -471,9 +480,12 @@ function ScheduleRow({
       api<{ net: string; form: string; gross: string }>("/measure", row),
   });
   return (
-    <div className="panel stack">
+    <div className={"panel stack " + (s.crop ? "schedule-pair" : "")}>
       {s.crop && (
-        <button onClick={() => jump(s)}>
+        <button type="button" className="text-left" onClick={() => jump(s)}>
+          <span className="link mono text-xs mb-2">
+            {s.mark} · p. {s.page}
+          </span>
           <img
             className="w-full border"
             alt="Structural schedule crop"
@@ -542,7 +554,12 @@ function ScheduleRow({
         )}
         {p.status !== "DELIVERED" && (
           <Button
-            disabled={!data || !row.mark || !row.rebar}
+            disabled={
+              !data ||
+              !row.mark.trim() ||
+              !row.rebar.trim() ||
+              (i === -1 && !!p.direct && !row.sheet_id)
+            }
             onClick={() => act("schedule", { ...row, index: i })}
           >
             {i === -1
@@ -769,6 +786,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
           </>
         )}
       </div>
+      <RFIs p={p} />
     </div>
   );
 }
@@ -777,15 +795,19 @@ function Sign({
   act,
   checks,
   mark,
+  grid,
+  set,
 }: {
   p: Project;
   act: Action;
+  grid: string;
+  set: (value: string) => void;
   checks: boolean[];
   mark: (v: boolean[]) => void;
 }) {
   const { data } = useData<Tools>("/tools"),
     { data: user } = useData<Person>("/me");
-  const [grid, set] = useState(p.grid || "");
+
   const calibrated =
     p.sheets.some((s) => s.relevant) &&
     p.sheets.every(
@@ -801,10 +823,12 @@ function Sign({
     p.formula &&
     p.marked &&
     p.export &&
+    p.roll &&
+    !p.roll.warnings.length &&
+    checks.length === 8 &&
     checks.every(Boolean) &&
     user?.role === "QA_ENGINEER" &&
-    (!p.direct ||
-      (p.schedules.every((s) => s.verified) && !p.roll?.warnings.length)) &&
+    (!p.direct || p.schedules.every((s) => s.verified)) &&
     /^.+?=\s*\S/.test(grid);
   if (p.status === "DELIVERED")
     return (
@@ -875,6 +899,7 @@ function Sign({
 function Workspace({ p }: { p: Project }) {
   const [progress, report] = useState<Progress>(null);
   const [checks, mark] = useState<boolean[]>(Array(8).fill(false));
+  const [grid, setGrid] = useState(p.grid || "");
   const [at, move] = useState<Position>({ file: p.docs[0].id, page: 1 }),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -926,11 +951,14 @@ function Workspace({ p }: { p: Project }) {
         };
       } else if (b instanceof FormData) b.set("revision", String(p.revision));
       else b = { ...b, revision: p.revision };
-      const updated = await api<Project>(
+      const route =
         path +
-          (verb === "deliver" && p.direct ? "/deliver" : "/action/" + verb),
-        b,
-      );
+        (verb === "deliver" && p.direct ? "/deliver" : "/action/" + verb);
+      const updated =
+        b instanceof FormData
+          ? await trainingUpload<Project>(route, b, report)
+          : await api<Project>(route, b);
+      setGrid(updated.grid || "");
       cache.setQueryData([path], updated);
       mark(Array(8).fill(false));
       flash(
@@ -987,7 +1015,7 @@ function Workspace({ p }: { p: Project }) {
           }}
           className="min-w-0 gap-4"
         >
-          <div className="overflow-x-auto rounded-lg bg-slate-100">
+          <div className="qa-tabs sticky top-2 z-10 overflow-x-auto rounded-lg border bg-white/90 backdrop-blur-xl">
             <TabsList className="w-full min-w-max h-11">
               {[
                 "Sheets",
@@ -1012,7 +1040,7 @@ function Workspace({ p }: { p: Project }) {
               {error}
             </p>
           )}
-          <fieldset disabled={busy} className="min-w-0" key={p.revision}>
+          <fieldset disabled={busy} className="min-w-0">
             <TabsContent value="Sheets" className="stack">
               <div className="between">
                 <h3>Sheet index</h3>
@@ -1022,7 +1050,12 @@ function Workspace({ p }: { p: Project }) {
                 </code>
               </div>
               {p.sheets.map((s, i) => (
-                <SheetRow key={i} {...props} i={i} s={s} />
+                <SheetRow
+                  key={i + "-" + JSON.stringify(s)}
+                  {...props}
+                  i={i}
+                  s={s}
+                />
               ))}
             </TabsContent>
             <TabsContent value="Margin Shield">
@@ -1035,10 +1068,16 @@ function Workspace({ p }: { p: Project }) {
                 Confirm against the original schedule.
               </p>
               {p.schedules.map((s, i) => (
-                <ScheduleRow key={i} {...props} s={s} i={i} />
+                <ScheduleRow
+                  key={i + "-" + JSON.stringify(s)}
+                  {...props}
+                  s={s}
+                  i={i}
+                />
               ))}
               {p.status !== "DELIVERED" && (
                 <ScheduleRow
+                  key={p.schedules.length}
                   {...props}
                   i={-1}
                   s={{
@@ -1056,10 +1095,17 @@ function Workspace({ p }: { p: Project }) {
               )}
             </TabsContent>
             <TabsContent value="Bluebeam & Excel">
-              <Compile p={p} act={act} />
+              <Compile key={p.revision} p={p} act={act} />
             </TabsContent>
             <TabsContent value="QA Sign-Off">
-              <Sign p={p} act={act} checks={checks} mark={mark} />
+              <Sign
+                p={p}
+                act={act}
+                checks={checks}
+                mark={mark}
+                grid={grid}
+                set={setGrid}
+              />
             </TabsContent>
           </fieldset>
         </Tabs>
@@ -1077,11 +1123,15 @@ export default function Page() {
         <p role="alert">{p.error}</p>
         <Button
           onClick={async () => {
-            const next = await api<Project>(
-              "/projects/" + id + "/action/retry",
-              { revision: p.revision },
-            );
-            cache.setQueryData(["/projects/" + id], next);
+            try {
+              const next = await api<Project>(
+                "/projects/" + id + "/action/retry",
+                { revision: p.revision },
+              );
+              cache.setQueryData(["/projects/" + id], next);
+            } catch (e) {
+              flash(message(e), true);
+            }
           }}
         >
           Retry indexing
@@ -1089,12 +1139,23 @@ export default function Page() {
       </div>
     );
   if (!p?.sheets && !error && !p?.error)
-    return <Loading label="Indexing bid documents…" />;
+    return (
+      <>
+        {p && (
+          <div className="wrap-app">
+            <Badge value={p.status} />
+            <h1 className="mt-3">{p.title}</h1>
+            <Readiness p={p} />
+          </div>
+        )}
+        <Loading kind="workbench" label="Indexing bid documents…" />
+      </>
+    );
   if (!p?.sheets)
     return (
       <div className="wrap-app panel">
         {error?.message || p?.error || "Indexing bid documents…"}
       </div>
     );
-  return <Workspace p={p} />;
+  return <Workspace key={p.id} p={p} />;
 }

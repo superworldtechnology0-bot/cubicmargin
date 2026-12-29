@@ -33,7 +33,7 @@ docker compose exec engine python scripts/preflight_check.py --local
 
 ## Design and operations
 
-The Next.js App Router entry points at the root expose `apps/web`. Next proxies JSON requests to FastAPI under `/service`. The browser sends document bytes directly to private storage. The production engine in `apps/engine` uses PostgreSQL, Redis, Celery, R2 and Resend. Shared extraction and report code lives under `backend`. Local Compose uses PostgreSQL 16, Redis, MinIO and offline extraction. The smaller seeded demo is isolated from that stack.
+The Next.js App Router entry points at the root expose `apps/web`. Next proxies JSON requests to FastAPI under `/service`. The browser sends document bytes directly to private storage. The production engine in `apps/engine` uses PostgreSQL, Redis, Celery, R2 and Resend. Shared extraction and report code lives under `backend`. Local Compose uses PostgreSQL 16, Redis, MinIO and offline extraction. The smaller seeded demo is isolated from that stack. Its Vercel workspace stores only synthetic training data in the regional Runtime Cache, with a 12-hour expiry and possible earlier eviction. Use the same browser when switching roles. Open an executive link in a separate browser for read-only review.
 
 - [Architecture, measurements and security](docs/ARCHITECTURE.md)
 - [Deployment, DNS, recovery and launch gates](docs/DEPLOYMENT_RUNBOOK.md)
@@ -77,4 +77,17 @@ docker compose exec -T postgres psql -U concrete -d cubicmargin < tests/database
 APP_URL=http://localhost:3000 .venv/bin/python tests/workflow.py
 ```
 
-For the lightweight seeded demo use fresh shells with the Compose services stopped. Run `npm run api` and `npm run dev` in separate terminals with the default demo configuration. Choose a fictional account at `/login`. Run `python tests/workflow.py` with Playwright installed. Avoid inherited production credentials in any local process.
+For the lightweight seeded demo use fresh shells with the Compose services stopped. Run `npm run api` and `npm run dev` in separate terminals with the default demo configuration. Choose a fictional account at `/login`. Run `.venv/bin/python tests/workflow.py` with Playwright installed. Avoid inherited production credentials in any local process.
+
+### Browser release checks
+
+Run this against a disposable environment with Chromium, the generated Apex files and Playwright installed. Keep the local stack variables above for the normalized engine. For the public training deployment, start a clean shell without CM_BROWSER_AUTH and export `CM_HOSTED_DEMO=1 APP_URL=https://cubicmargin.vercel.app`. Each run creates and delivers a synthetic project. Never run this on a customer system.
+
+```bash
+for width in 1440 768 375
+do
+  CM_VIEWPORT="$width" .venv/bin/python tests/workflow.py || exit 1
+done
+```
+
+The browser stays at 1440×900, 768×1024 or 375×812 for the complete journey. Omit CM_VIEWPORT for one run that switches widths during layout checks. CM_CAPTURE is an optional screenshot path prefix. CM_BUNDLE saves the downloaded archive.

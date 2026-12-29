@@ -61,6 +61,19 @@ Connect the main branch, repository root, Next.js preset, Node 24 and `npm run b
 
 Allow inbound 80 and 443 to Caddy and restrict SSH to operators. Keep DB and Redis ports closed publicly. Reserve RAM for two PDF processes, temporary storage, the API and ZIP creation. Monitor actual peak memory with representative drawings. Place `.env.production` in the VM repository root with mode 0600, using [the example](../.env.production.example). Generate a fresh session secret with `openssl rand -hex 32`. Use the mounted scratch path. Never commit real values. Run `docker compose -f docker-compose.prod.yml config --quiet` to check interpolation without printing secrets.
 
+### Configuration checklist
+
+| Destination | Required settings |
+|---|---|
+| Vercel production | `APP_ENV=production`, `CM_DEMO=0`, `CM_API_URL=https://api.cubicmargin.com` |
+| VM application | `APP_ENV=production`, `CM_DEMO=0`, `WEB_ORIGIN=https://cubicmargin.com`, `ALLOWED_ORIGINS=https://cubicmargin.com`, `CM_SCRATCH=/var/lib/cm/scratch`, `CM_SESSION_KEY`, `CM_OPERATIONS_ORG=cubicmargin` |
+| VM connections | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `REDIS_URL` |
+| VM private R2 | `S3_ENDPOINT`, `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION=auto` |
+| VM extraction | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_INPUT_USD_PER_MILLION`, `AI_OUTPUT_USD_PER_MILLION`, `CM_ZDR_CONFIRMED=yes` after contractual review |
+| VM mail | `RESEND_API_KEY`, `CM_FROM`, `CM_NOTIFY` |
+
+The isolated Vercel training adapter is disabled by the production settings. Keep all infrastructure credentials on the VM. Use the protected values in the host file, never in the browser bundle. System variables such as `VERCEL` come from the platform.
+
 ## Five launch steps
 
 Start in the reviewed checkout on the VM. Use a protected deploy runner with access to Vercel for step 5. Vercel CLI must already be linked to the correct project. Use a clean frontend checkout on that runner. Verify backups and note the last good commit first.

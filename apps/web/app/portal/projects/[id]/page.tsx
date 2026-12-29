@@ -15,7 +15,7 @@ export default function Center() {
     return error ? (
       <p className="wrap-app error">{error.message}</p>
     ) : (
-      <Loading label="Loading project…" />
+      <Loading kind="summary" label="Loading project…" />
     );
   const done = p.status === "DELIVERED";
   return (
@@ -33,22 +33,24 @@ export default function Center() {
         </div>
         <Deadline p={p} />
       </div>
-      <Readiness p={p} /> <Impacts p={p} />
-      <ol className="my-7 grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        {steps.map((s, i) => (
-          <li
-            className={
-              "pt-2 border-t-[3px] text-sm font-medium " +
-              (i <= steps.indexOf(p.status)
-                ? "border-primary text-primary"
-                : "text-slate-500")
-            }
-            key={s}
-          >
-            <code>0{i + 1}</code> {names[i]}
-          </li>
-        ))}
-      </ol>
+      <Readiness p={p} />
+      {!done && (
+        <ol className="my-7 grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {steps.map((s, i) => (
+            <li
+              className={
+                "pt-2 border-t-[3px] text-sm font-medium " +
+                (i <= steps.indexOf(p.status)
+                  ? "border-primary text-primary"
+                  : "text-slate-500")
+              }
+              key={s}
+            >
+              <code>0{i + 1}</code> {names[i]}
+            </li>
+          ))}
+        </ol>
+      )}
       {!done ? (
         <div className="panel">
           <h2>Bid package received</h2>
@@ -84,11 +86,22 @@ export default function Center() {
               </div>
             ))}
           </div>
+          <div className="mt-5">
+            <Impacts p={p} />
+          </div>
           <div className="panel my-5">
             <div className="side text-emerald-700 text-sm font-semibold">
               <ShieldCheck />
-              Verified &amp; Signed Off by {p.signer} · Calibrated Grid:{" "}
-              <code>{p.grid}</code>
+              <span>Signed by {p.signer}</span>
+              <span className="tag ok">8/8 checks complete</span>
+              <code className="text-slate-600">{p.grid}</code>
+              {p.signed && (
+                <time className="text-xs text-slate-500 sm:ml-auto">
+                  {new Date(p.signed).toLocaleString("en-US", {
+                    timeZoneName: "short",
+                  })}
+                </time>
+              )}
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
               {["bundle", "marked", "excel", "report"].map((k, i) => (

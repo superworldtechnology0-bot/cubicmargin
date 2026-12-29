@@ -41,7 +41,7 @@ Import the full original measurement set first under Rev 0. For each subsequent 
 
 ## Compile and sign
 
-Check **Excel dry-run** on the correct template. Compare sheet, cell, previous value and proposed quantity for every mapping. Correct blocked cells, missing sheets, duplicates and existing errors in a copy authorized by the estimator. Open the compiled copy in Excel, perform a full recalculation and compare formula addresses and downstream totals. Check the two CM audit tabs. Review the numbered RFI email and PDF for exact citations and clear requests. The one-page report refuses excess content rather than silently dropping findings. Consolidate related items with their evidence intact and escalate if the content cannot fit.
+Check **Excel dry-run** on the correct template. Compare sheet, cell, previous value and proposed quantity for every mapping. Correct blocked cells, missing sheets, duplicates and existing errors in a copy authorized by the estimator. Open the compiled copy in Excel, perform a full recalculation and compare formula addresses and downstream totals. Check the two CM audit tabs. Use **Generate Pre-Bid RFI Pack** in Margin Shield or Bluebeam & Excel. Review the numbered email and PDF for exact citations and clear requests. Clients can also use **Copy Pre-Bid RFI** on each released finding. Copying never sends email. The one-page report refuses excess content rather than silently dropping findings. Consolidate related items with their evidence intact and escalate if the content cannot fit.
 
 Only the named QA engineer may release the bid. Confirm all eight items.
 

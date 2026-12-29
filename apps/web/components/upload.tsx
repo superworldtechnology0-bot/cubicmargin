@@ -1,5 +1,5 @@
 "use client";
-import { api } from "@/lib/api";
+import { api, temporary, endpoint } from "@/lib/api";
 
 type Grant = { file_id: string; url: string; headers: Record<string, string> };
 export type Progress = {
@@ -133,4 +133,59 @@ export async function startBid(
     await upload(file, cat, report, state.id);
   }
   return state;
+}
+
+// The training adapter accepts a single multipart request. Production PUTs use
+// upload() above and never send the file body through the Next.js process.
+export async function trainingUpload<T>(
+  path: string,
+  form: FormData,
+  report: Report,
+): Promise<T> {
+  const files = [...form.values()].filter(
+    (f): f is File => f instanceof File && f.size > 0,
+  );
+  if (temporary && files.reduce((sum, f) => sum + f.size, 0) > 4 * 1024 * 1024)
+    throw Error("Use synthetic files totaling up to 4 MB in the demo.");
+  const name = files.length === 1 ? files[0].name : "Bid documents";
+  report({ name, percent: 0, checking: false });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", endpoint(path));
+      xhr.responseType = "json";
+      xhr.timeout = 180000;
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable)
+          report({
+            name,
+            percent: Math.round((100 * e.loaded) / e.total),
+            checking: false,
+          });
+      };
+      xhr.upload.onload = () => report({ name, percent: 100, checking: true });
+      xhr.onerror =
+        xhr.onabort =
+        xhr.ontimeout =
+          () =>
+            reject(
+              Error("Upload interrupted. Check your connection and retry."),
+            );
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.response)
+          resolve(xhr.response);
+        else
+          reject(
+            Error(
+              typeof xhr.response?.detail === "string"
+                ? xhr.response.detail
+                : "Upload failed. Check the files and try again.",
+            ),
+          );
+      };
+      xhr.send(form);
+    });
+  } finally {
+    report(null);
+  }
 }

@@ -120,8 +120,8 @@ export function Viewer({
   }, [url, at.page, zoom, width, documentTask]);
   return (
     <div className="bg-slate-100 min-w-0 rounded-xl border overflow-hidden">
-      <div className="bg-white border-b p-3 grid gap-2">
-        <div className="side">
+      <div className="bg-white/80 backdrop-blur-xl border-b p-3 grid gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <select
             aria-label="Source document"
             value={at.file}
@@ -194,6 +194,17 @@ export function Viewer({
         className="overflow-auto h-[40vh] lg:h-[calc(100vh-340px)] lg:min-h-96 p-3"
       >
         {issue && <p className="error">{issue}</p>}
+        {!issue && documentTask?.url !== url && (
+          <div
+            className="bg-white h-full border rounded p-6 grid gap-5 content-start motion-safe:animate-pulse"
+            role="status"
+          >
+            <span className="sr-only">Opening PDF…</span>
+            <div className="h-6 bg-slate-100 w-3/5" />
+            <div className="border-2 border-slate-100 h-48" />
+            <div className="h-4 bg-slate-100 w-2/3" />
+          </div>
+        )}
         <canvas
           key={url}
           hidden={documentTask?.url !== url}

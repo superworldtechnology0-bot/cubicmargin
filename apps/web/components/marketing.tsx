@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
@@ -23,11 +23,25 @@ import { temporary } from "@/lib/api";
 import { links } from "@/lib/nav";
 export function Nav() {
   const [open, set] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        set(false);
+        document
+          .querySelector<HTMLButtonElement>('[aria-controls="navigation"]')
+          ?.focus();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [open]);
   return (
     <header className="sticky top-0 z-40 border-b bg-white">
       <div className="wrap between h-[74px]">
         <Logo />
         <nav
+          id="navigation"
           className={`${open ? "flex" : "hidden"} absolute top-full inset-x-0 p-6 bg-white shadow-md xl:shadow-none xl:p-0 xl:static flex-col xl:flex-row xl:flex gap-5 2xl:gap-7 text-[15px] font-medium`}
         >
           {links.map(([label, url]) => (
@@ -68,6 +82,7 @@ export function Nav() {
             size="icon"
             className="xl:hidden"
             onClick={() => set(!open)}
+            aria-controls="navigation"
             aria-label="Toggle navigation"
             aria-expanded={open}
           >
@@ -82,13 +97,13 @@ const sample = [
   [
     "CRITICAL • CONFLICT",
     "Slab strength & vapor barrier",
-    "S0.01 General Notes state 3,500 PSI SOG vs. Spec 03 30 00 (p. 142) mandates 4,000 PSI SOG & 15-mil Class A taped vapor barrier.",
-    "03 30 00 · p. 142",
+    "S0.01 General Notes state 3,500 PSI SOG vs. Spec 03 30 00 (p. 22) mandates 4,000 PSI SOG & 15-mil Class A taped vapor barrier.",
+    "03 30 00 · p. 22",
   ],
   [
     "HIGH • ADDENDUM 01",
     "Loading dock revision",
-    'Loading dock slab thickened from 6" to 8" on Sheet S1.01 (+48.4 CY concrete).',
+    'Loading dock slab thickened from 6" to 8" on Sheet S1.01. Confirm the revised limits before bid.',
     "S1.01 · Add. 01",
   ],
   [
@@ -106,23 +121,28 @@ function DraftRfi({ index }: { index: number }) {
     "Please confirm mockup acceptance criteria and the date liquidated damages begin.",
   ][index];
   return (
-    <details className="mt-2 text-sm">
-      <summary className="link cursor-pointer">Draft RFI</summary>
-      <p className="mt-2">{rfi}</p>
+    <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+      <details className="group">
+        <summary className="cursor-pointer text-slate-600 hover:text-primary">
+          Draft RFI
+        </summary>
+        <p className="mt-2">{rfi}</p>
+      </details>
       <button
         className="link mt-1"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(rfi);
             change("Copied");
+            window.setTimeout(() => change("Copy draft RFI"), 2200);
           } catch {
-            change("Select and copy the text above");
+            change("Open the draft and copy its text");
           }
         }}
       >
         {state}
       </button>
-    </details>
+    </div>
   );
 }
 export function Preview() {
@@ -157,7 +177,7 @@ export function Preview() {
         <div className="overflow-auto border-y bg-slate-50">
           <TabsList
             variant="line"
-            className="rounded-none h-14 w-full min-w-max p-0 gap-0"
+            className="showcase-tabs rounded-none h-14 w-full min-w-max p-0 gap-0"
           >
             {[
               ["risk", "Margin Shield", ShieldCheck],
@@ -186,7 +206,21 @@ export function Preview() {
               </span>
               <div>
                 <strong className="font-semibold">{title}</strong>
-                <p className="muted mt-1">{text}</p>
+                <p className="muted mt-1">
+                  {text
+                    .split(
+                      /(S\d\.\d+|\d{2} \d{2} \d{2}|p\. \d+|[0-9,]+ PSI|\d+"|\d+-mil|\d+′×\d+′)/g,
+                    )
+                    .map((piece, n) =>
+                      n % 2 ? (
+                        <code className="text-[.92em]" key={n}>
+                          {piece}
+                        </code>
+                      ) : (
+                        piece
+                      ),
+                    )}
+                </p>
                 <DraftRfi index={i} />
               </div>
               <code className="text-[13px] text-primary md:text-right">
@@ -196,7 +230,7 @@ export function Preview() {
           ))}
         </TabsContent>
         <TabsContent value="excel" className="overflow-auto">
-          <table>
+          <table className="mobile-grid">
             <thead>
               <tr>
                 {["CSI", "Scope", "Source", "Quantity", "Mapped cell"].map(
@@ -231,8 +265,14 @@ export function Preview() {
                 ],
               ].map((r) => (
                 <tr key={r[0]}>
-                  {r.map((v) => (
-                    <td className="mono" key={v}>
+                  {r.map((v, i) => (
+                    <td
+                      className="mono"
+                      data-label={
+                        ["CSI", "Scope", "Source", "Quantity", "Mapped cell"][i]
+                      }
+                      key={v}
+                    >
                       {v}
                     </td>
                   ))}
@@ -278,7 +318,7 @@ export function LeadForm() {
   } = useForm<Lead>({ resolver: zodResolver(lead) });
   if (sent)
     return (
-      <div role="status" className="panel">
+      <div role="status" tabIndex={-1} id="lead-result" className="panel">
         <CheckCircle2 className="text-emerald-700 size-8 mb-4" />
         <h3>{temporary ? "Demo form validated" : "Bid test requested"}</h3>
         <p className="muted mt-2">
@@ -297,10 +337,17 @@ export function LeadForm() {
           body: JSON.stringify(data),
           headers: { "Content-Type": "application/json" },
         }).catch(() => null);
-        if (r?.ok) set(true);
-        else
+        if (r?.ok) {
+          set(true);
+          requestAnimationFrame(() =>
+            document.getElementById("lead-result")?.focus(),
+          );
+        } else
           setError("root", {
-            message: "Unable to save your request. Please try again.",
+            message:
+              r?.status === 429
+                ? "Too many requests. Please try again later."
+                : "Unable to save your request. Please try again.",
           });
       })}
     >

@@ -1,10 +1,11 @@
 "use client";
+import { flash } from "./release";
 import { timeLeft } from "@/lib/readiness";
 import { Palette } from "./palette";
 import { Loading } from "@/components/loading";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   FolderOpen,
@@ -18,8 +19,7 @@ import { Button } from "./ui/button";
 import { Logo } from "./logo";
 import { api, useData, Person, Project, steps, names } from "@/lib/api";
 export function Shell({ children }: { children: React.ReactNode }) {
-  const router = useRouter(),
-    path = usePathname(),
+  const path = usePathname(),
     { data, error } = useData<Person>("/me");
   const qa = path.startsWith("/workbench");
   if (error)
@@ -41,25 +41,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   return (
     <>
-      <header className="border-b bg-white">
+      <header className="workspace-nav border-b bg-white">
         <div className="w-[94%] mx-auto between py-4">
           <Logo />
           {qa && <Palette />}
           <div className="side order-3 w-full sm:w-auto sm:order-2 text-sm font-medium gap-6">
             <Link
-              className="side text-primary"
+              aria-current={
+                path === "/workbench/templates" ? undefined : "page"
+              }
+              className="side"
               href={qa ? "/workbench" : "/portal"}
             >
               <FolderOpen size={18} />
               {qa ? "QA Queue" : "My bids"}
             </Link>
             {qa ? (
-              <Link href="/workbench/templates" className="side">
+              <Link
+                href="/workbench/templates"
+                aria-current={
+                  path === "/workbench/templates" ? "page" : undefined
+                }
+                className="side"
+              >
                 <Table2 size={17} />
                 Templates
               </Link>
             ) : (
-              <span className="muted">{data.org}</span>
+              <span className="muted min-w-0">{data.org}</span>
             )}
           </div>
           <div className="side order-2 sm:order-3">
@@ -75,8 +84,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
               size="icon"
               aria-label="Sign out"
               onClick={async () => {
-                await api("/logout", {});
-                router.replace("/login");
+                try {
+                  await api("/logout", {});
+                  window.location.replace("/login");
+                } catch {
+                  flash(
+                    "Sign-out failed. Check your connection and retry.",
+                    true,
+                  );
+                }
               }}
             >
               <LogOut />
@@ -92,7 +108,7 @@ export function Badge({ value }: { value: string }) {
   return (
     <span
       title={value}
-      className={"tag " + (value === "DELIVERED" ? "ok" : "")}
+      className={"tag status-badge " + (value === "DELIVERED" ? "ok" : "")}
     >
       {names[steps.indexOf(value)] ?? value}
     </span>
@@ -177,18 +193,29 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
       {error ? (
         <p className="error">{error.message}</p>
       ) : !rows ? (
-        <Loading label="Loading bids…" />
+        <Loading kind="rows" label="Loading bids…" />
       ) : !rows.length ? (
-        <p className="panel">
-          No bids in this view.{" "}
-          {qa
-            ? "Clear the filter or check back after intake."
-            : "Start a new bid package to send your drawings for review."}
-        </p>
+        <div className="panel stack justify-items-start">
+          <p>
+            No bids in this view.{" "}
+            {qa
+              ? "Clear the filter or check back after intake."
+              : "Start a new bid package to send your drawings for review."}
+          </p>
+          {filter !== "all" && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => choose("all")}
+            >
+              Show all bids
+            </button>
+          )}
+        </div>
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll bid-table">
           <table>
-            <thead className="max-md:hidden">
+            <thead className="max-lg:hidden">
               <tr>
                 <th>Project</th>
                 <th>Bid deadline</th>
@@ -198,11 +225,11 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
                 <th>Details</th>
               </tr>
             </thead>
-            <tbody className="max-md:grid">
+            <tbody className="max-lg:grid">
               {rows.map((p) => (
                 <tr
                   key={p.id}
-                  className="hover:bg-slate-50 max-md:grid max-md:gap-3 max-md:p-5 max-md:border-b max-md:[&>td]:border-none max-md:[&>td]:p-0"
+                  className="hover:bg-slate-50 max-lg:grid max-lg:gap-3 max-lg:p-5 max-lg:border-b max-lg:[&>td]:border-none max-lg:[&>td]:p-0"
                 >
                   <td>
                     <Link

@@ -3,6 +3,7 @@
 import os
 import shutil
 from pathlib import Path
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
@@ -13,11 +14,28 @@ auth = os.getenv("CM_BROWSER_AUTH")
 demo = os.getenv("CM_HOSTED_DEMO") == "1"
 
 
+sizes = {375: 812, 768: 1024, 1440: 900}
+specific = int(os.getenv("CM_VIEWPORT", "0"))
+widths = [specific] if specific else list(sizes)
+
+
+def viewport(width):
+    return {"width": width, "height": sizes[width]}
+
+
 with sync_playwright() as driver:
     b = driver.chromium.launch(executable_path=shutil.which("chromium"))
-    t = b.new_page(viewport={"width": 1440, "height": 980})
+    t = b.new_page(
+        viewport=viewport(widths[-1]), permissions=["clipboard-read", "clipboard-write"]
+    )
     t.set_default_timeout(45000)
     errors = []
+
+    def track(response):
+        if response.status >= 400:
+            errors.append((urlsplit(response.url).path, response.status))
+
+    t.on("response", track)
     t.on("pageerror", lambda e: errors.append(str(e)))
 
     t.on(
@@ -25,8 +43,8 @@ with sync_playwright() as driver:
     )
 
     def layout(view, name):
-        for width in [375, 768, 1440]:
-            view.set_viewport_size({"width": width, "height": 950})
+        for width in widths:
+            view.set_viewport_size(viewport(width))
             view.wait_for_timeout(380)
             size = view.evaluate("document.documentElement.scrollWidth")
             assert size == width, (name, width, size)
@@ -78,6 +96,20 @@ with sync_playwright() as driver:
 
     page("/")
     layout(t, "landing")
+    assert not t.evaluate(
+        """() => [...document.querySelectorAll('a[href^="#"]')].some(a=>!document.getElementById(a.hash.slice(1)))"""
+    )
+    button("Copy draft RFI").first.click()
+    t.wait_for_function(
+        "async()=> (await navigator.clipboard.readText()).includes('03 30 00')"
+    )
+    with t.expect_download() as sample:
+        t.get_by_text("Download sample bundle").click()
+    with ZipFile(sample.value.path()) as archive:
+        assert archive.testzip() is None
+    for entry in t.locator("#faq button").all():
+        entry.click()
+        expect(entry).to_have_attribute("aria-expanded", "true")
     tab("Client Excel Output")
     expect(t.get_by_text("785.50 CY", exact=True)).to_be_visible()
     tab("Bluebeam & QA")
@@ -112,7 +144,14 @@ with sync_playwright() as driver:
         ("due", "2099-01-01T09:00"),
     ]:
         t.locator("[name=" + key + "]").fill(v)
+    for zone in ["PST", "MST", "EST", "CST"]:
+        t.locator("[name=zone]").select_option(zone)
+    layout(t, "intake")
     expect(button("Add documents")).to_be_enabled(timeout=20000)
+    button("Add documents").click()
+    button("Submit bid package").click()
+    expect(t.get_by_text("Add the drawings and project manual PDFs.")).to_be_visible()
+    button("Back").click()
     button("Add documents").click()
     for k, n in [
         ("drawings", "Drawings"),
@@ -128,24 +167,39 @@ with sync_playwright() as driver:
     page("/workbench/projects/" + id)
     expect(t.get_by_text("Sheet index")).to_be_visible(timeout=45000)
     t.wait_for_function('document.querySelector("canvas")?.width > 400')
-    for width in (375, 768, 1440):
-        t.set_viewport_size({"width": width, "height": 960})
+    for width in widths:
+        t.set_viewport_size(viewport(width))
         t.wait_for_function("document.body.scrollWidth === innerWidth")
         t.wait_for_function(
             "document.querySelector('canvas').getBoundingClientRect().width < innerWidth / (innerWidth > 1024 ? 2 : 1)"
         )
     layout(t, "workbench")
+    button("Next page").click()
+    expect(t.get_by_text("p. 2 / 6")).to_be_visible()
+    button("Previous page").click()
+    button("Zoom in").click()
+    expect(t.get_by_text("125%", exact=True)).to_be_visible()
+    button("Zoom out").click()
+    t.keyboard.press("Meta+k")
+    expect(t.get_by_label("Search workbench")).to_be_visible()
+    t.keyboard.press("Escape")
     t.keyboard.press("Control+k")
     query = t.get_by_label("Search workbench")
     query.fill("03 30 00")
     expect(t.get_by_text("Citation", exact=True).first).to_be_visible()
     query.press("Enter")
     expect(t.get_by_text("Spec parameter matrix")).to_be_visible()
+    button("Edit").first.click()
+    button("Add another citation").click()
+    button("Remove source").last.click()
+    t.keyboard.press("Escape")
+    t.locator("h1").first.click()
     t.keyboard.press("j")
     t.keyboard.press("k")
     t.get_by_role("button", name="Project Manual.pdf · 03 30 00").first.click()
     expect(t.get_by_text("p. 22 / 25", exact=True)).to_be_visible()
     print("PDF citation passed")
+    act("risk", lambda: t.keyboard.press("d"))
     act("risk", lambda: t.keyboard.press("a"))
     for i in range(1, 4):
         act("risk", lambda i=i: button("Approve").nth(i).click())
@@ -171,6 +225,9 @@ with sync_playwright() as driver:
         t.get_by_label("Scale calibrated").nth(i).check()
         act("sheet", button("Save sheet").nth(i).click)
     tab("Bluebeam & Excel")
+    button("Generate Pre-Bid RFI Pack").click()
+    expect(t.get_by_label("GC email text")).to_be_visible()
+    button("Close RFI Pack").click()
     t.locator("input[name=marked]").set_input_files(root / "Marked Plans.pdf")
     t.locator("input[name=export]").set_input_files(root / "Bluebeam.csv")
     if auth:
@@ -211,6 +268,22 @@ with sync_playwright() as driver:
     page("/portal/projects/" + id)
     expect(t.get_by_text("Download ZIP bundle")).to_be_visible()
     layout(t, "delivery")
+    t.get_by_label("Search findings").fill("nonexistent concern")
+    button("Clear filters").click()
+    t.get_by_label("Filter by severity").select_option("CRITICAL")
+    button("Copy Pre-Bid RFI").first.click()
+    t.wait_for_function(
+        """async()=> (await navigator.clipboard.readText())===document.querySelector("article .grid p:last-of-type").innerText.split("Draft RFI · ")[1]"""
+    )
+    t.get_by_label("Filter by severity").select_option(index=0)
+    for label, magic in [
+        ("Marked-Up PDF", b"%PDF"),
+        ("Client Excel Workbook", b"PK"),
+        ("1-Page Risk Report PDF", b"%PDF"),
+    ]:
+        with t.expect_download() as file:
+            t.get_by_role("link", name=label, exact=True).click()
+        assert file.value.path().read_bytes().startswith(magic)
     button("Generate Pre-Bid RFI Pack").click()
     with t.expect_download() as pack:
         t.get_by_text("Download RFI PDF").click()
@@ -219,6 +292,7 @@ with sync_playwright() as driver:
     url = t.get_by_label("Executive share link").input_value()
     external = b.new_page()
     external.set_default_timeout(35000)
+    external.on("response", track)
     external.on("pageerror", lambda e: errors.append(str(e)))
     external.on(
         "console", lambda m: errors.append(m.text[:100]) if m.type == "error" else None
@@ -248,4 +322,5 @@ with sync_playwright() as driver:
         }
         assert archive.testzip() is None
     assert not errors, errors
+    print("All observed HTTP responses and browser console checks passed")
     print("Schedules, calibration, upload, release and client download passed")

@@ -23,17 +23,20 @@ export default function Executive() {
     [failed, warn] = useState(false);
   useEffect(() => {
     let open = true;
+    let generation = 0;
     async function read() {
+      const version = ++generation;
       try {
+        if (!location.hash.slice(1)) throw Error("Missing review link");
         const data = await api<Summary>("/share", {
           token: location.hash.slice(1),
         });
-        if (open) {
+        if (open && version === generation) {
           set(data);
           warn(false);
         }
       } catch {
-        if (open) {
+        if (open && version === generation) {
           set(null);
           warn(true);
         }
@@ -42,12 +45,17 @@ export default function Executive() {
     void read();
     const t = setInterval(read, 30000);
     window.addEventListener("focus", read);
-    window.addEventListener("hashchange", read);
+    const changed = () => {
+      set(undefined);
+      warn(false);
+      void read();
+    };
+    window.addEventListener("hashchange", changed);
     return () => {
       open = false;
       clearInterval(t);
       window.removeEventListener("focus", read);
-      window.removeEventListener("hashchange", read);
+      window.removeEventListener("hashchange", changed);
     };
   }, []);
   return (
@@ -68,7 +76,7 @@ export default function Executive() {
           </p>
         </div>
       ) : !d ? (
-        <Loading label="Checking review access…" />
+        <Loading kind="summary" label="Checking review access…" />
       ) : (
         <>
           <div className="eyebrow">Division 03 · {d.location}</div>

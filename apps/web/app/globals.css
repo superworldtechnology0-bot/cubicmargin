@@ -410,3 +410,402 @@ kbd {
     animation-duration: 0s !important;
   }
 }
+
+/* Estimate review and layout rules */
+.workspace-nav {
+  position: relative;
+  z-index: 20;
+}
+.workspace-nav [aria-current="page"] {
+  color: #1d4ed8;
+}
+.status-badge {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.readiness-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  align-items: center;
+}
+.readiness-grid > div {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.readiness-grid > div:not(:first-child) {
+  border-left: 1px solid #e2e8f0;
+  padding-left: 16px;
+  min-height: 48px;
+}
+.readiness-grid > .warn {
+  padding: 8px;
+}
+.bench .qa-tabs {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.bench [role="tablist"] {
+  min-height: 44px;
+}
+.bench [role="tab"] {
+  min-height: 38px;
+}
+.bench [role="tab"][aria-selected="true"] {
+  background-color: #eff6ff;
+  color: #1e40af;
+}
+.bench [id^="finding-"] {
+  scroll-margin-top: 72px;
+}
+.workbook {
+  overscroll-behavior: contain;
+}
+.workbook td button {
+  max-width: 19rem;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.workbook thead {
+  z-index: 1;
+}
+.workbook td {
+  min-width: 5rem;
+  max-width: 19rem;
+}
+.workbook [disabled] {
+  cursor: not-allowed;
+}
+.market h2 {
+  text-wrap: balance;
+  letter-spacing: -0.035em;
+}
+.market .hero h1 {
+  letter-spacing: -0.03em;
+}
+.market .hero p {
+  max-width: 570px;
+  text-wrap: pretty;
+}
+.market details > summary {
+  list-style-position: inside;
+}
+.market summary::marker {
+  color: #64748b;
+  font-size: 10px;
+}
+.market nav {
+  max-height: calc(100dvh - 74px);
+  overflow-y: auto;
+}
+.panel a,
+.panel blockquote,
+.panel .link {
+  overflow-wrap: anywhere;
+}
+[data-slot="dialog-content"] {
+  border-radius: 16px;
+  overscroll-behavior: contain;
+}
+[data-slot="dialog-content"] form .stack {
+  padding: 16px;
+}
+[data-slot="dialog-content"] textarea {
+  resize: vertical;
+  field-sizing: content;
+  min-height: 4.5rem;
+}
+[data-slot="dialog-content"] textarea[name="title"] {
+  min-height: 3.5rem;
+}
+input:not([type="checkbox"]),
+textarea,
+select {
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+input:not([type="checkbox"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline-offset: 2px;
+  border-color: #1d4ed8;
+}
+.tabular-nums,
+[role="progressbar"],
+progress {
+  font-variant-numeric: tabular-nums;
+}
+progress {
+  appearance: none;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+progress::-webkit-progress-bar {
+  background: #e2e8f0;
+}
+progress::-webkit-progress-value {
+  background: #1d4ed8;
+  border-radius: 999px;
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+progress::-moz-progress-bar {
+  background: #1d4ed8;
+}
+@media (min-width: 1024px) {
+  .workspace-nav {
+    position: sticky;
+    top: 0;
+  }
+  .bench #viewer,
+  .bench .qa-tabs {
+    top: 88px;
+  }
+  .market section {
+    padding-block: clamp(96px, 7vw, 128px);
+  }
+}
+@media (min-width: 1280px), (min-width: 700px) and (max-width: 1023px) {
+  .schedule-pair {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+  .schedule-pair fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .schedule-pair > :is(.between, .error) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1023px) {
+  .readiness-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .readiness-grid > div:nth-child(4) {
+    border-left: none;
+    padding-left: 0;
+  }
+  .bid-table table {
+    display: block;
+  }
+  .bid-table tbody {
+    width: 100%;
+  }
+  .bid-table tr {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 16px;
+  }
+  .bid-table td:nth-child(1) {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .bid-table td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .bid-table td:nth-child(3) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .bid-table td:last-child {
+    text-align: right;
+  }
+  .bid-table td:nth-child(even) {
+    font-family: var(--geist), sans-serif;
+  }
+  .mobile-grid.comparison {
+    min-width: 0;
+  }
+}
+@media (max-width: 640px) {
+  .showcase-tabs {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    height: 64px !important;
+  }
+  .showcase-tabs [role="tab"] {
+    font-size: 12px;
+    white-space: normal;
+    padding: 4px;
+    line-height: 1.25;
+    flex-direction: column;
+  }
+  .showcase-tabs [role="tab"] svg {
+    width: 16px;
+    height: 16px;
+  }
+  .readiness-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .readiness-grid > div:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .readiness-grid > div:nth-child(even) {
+    border-left: 1px solid #e2e8f0;
+    padding-left: 12px;
+  }
+  .readiness-grid > div > code {
+    font-size: 14px;
+  }
+  .readiness-grid > div:first-child > div {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  .bid-table td {
+    padding: 0;
+  }
+  .bid-table tr {
+    gap: 12px;
+  }
+  .bid-table td:first-child {
+    grid-column: 1/-1;
+  }
+  .bid-table td:nth-child(3) {
+    grid-row: 2;
+  }
+  .bid-table td:last-child {
+    grid-row: 3;
+    grid-column: 2;
+  }
+  .bid-table td:nth-child(5):not(:last-child) {
+    grid-row: 4;
+    grid-column: 1/-1;
+  }
+  .bid-table td:nth-child(5):not(:last-child)::before {
+    content: "Indexing ";
+    color: #475569;
+    font-family: var(--geist);
+    margin-right: 8px;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .bench .panel .side:has(input[type="checkbox"]) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+  }
+  .bench .panel .side:has(input[type="checkbox"] + code) {
+    grid-template-columns: auto auto 1fr;
+  }
+  .bench .panel .side input[type="checkbox"] {
+    margin-top: 3px;
+  }
+  .panel .side:has(input[readonly]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .panel .side:has(input[readonly]) button {
+    white-space: nowrap;
+  }
+  .bench [data-slot="button"] {
+    min-height: 38px;
+  }
+  .bench .qa-tabs {
+    scrollbar-width: none;
+  }
+  .bench .qa-tabs [role="tablist"] {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 0.78fr 1.1fr 1.14fr 1.36fr 0.9fr;
+    height: 58px;
+  }
+  .bench .qa-tabs [role="tab"] {
+    font-size: 11px;
+    padding: 4px 1px;
+    white-space: normal;
+    line-height: 1.25;
+    min-width: 0;
+    text-wrap: balance;
+  }
+  .mobile-grid,
+  .mobile-grid tbody,
+  .mobile-grid tr {
+    display: block;
+    min-width: 0;
+  }
+  .mobile-grid thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .mobile-grid tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .mobile-grid td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    padding: 6px 0;
+    border: 0;
+    align-items: baseline;
+    gap: 8px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  .mobile-grid td::before {
+    content: attr(data-label);
+    font: 500 12px var(--geist);
+    color: #64748b;
+  }
+  .mobile-grid td > * {
+    grid-column: 2;
+  }
+  .mobile-grid.comparison td:first-child {
+    display: block;
+    font-weight: 600;
+    padding-bottom: 8px;
+  }
+  .mobile-grid.comparison td:last-child {
+    padding: 8px;
+    border-radius: 6px;
+  }
+  .workbook td,
+  .workbook td button {
+    max-width: 10rem;
+  }
+  .workbook td button {
+    min-height: 36px;
+  }
+  .workspace-nav > div {
+    padding-block: 12px;
+    gap: 8px;
+  }
+  .workspace-nav [aria-label="Open command palette"] {
+    min-height: 36px;
+  }
+  .workspace-nav [aria-label="Open command palette"] kbd {
+    display: none;
+  }
+  .market .hero h1 {
+    font-size: 8.45vw;
+  }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+  .comparison td,
+  .comparison th {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .bid-table td:nth-child(4) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .bid-table td:nth-child(5):not(:last-child) {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .bid-table td:last-child {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}

@@ -136,11 +136,9 @@ export default function Home() {
                 Audits in <span className="text-primary">48 Hours.</span>
               </h1>
               <p>
-                Send your commercial plan set, spec book, and addenda. Get back
-                Bluebeam-ready marked-up plans, verified imperial quantities
-                mapped into your exact Excel bid template, and a 1-page Spec
-                &amp; Addendum Risk Log—signed off by a senior civil QA
-                engineer. Month-to-month. Zero annual lock-in.
+                Get marked-up plans for Bluebeam, verified quantities in your
+                Excel template, and a one-page risk log. A senior civil engineer
+                checks the drawings, specs, and addenda before signing off.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button
@@ -244,8 +242,8 @@ export default function Home() {
                 </article>
               ))}
             </div>
-            <div className="mt-16 table-scroll">
-              <table>
+            <div id="scope" className="mt-16 table-scroll">
+              <table className="mobile-grid">
                 <thead>
                   <tr>
                     <th>CSI Division 03 scope</th>
@@ -277,8 +275,10 @@ export default function Home() {
                     ],
                   ].map((r) => (
                     <tr key={r[0]}>
-                      {r.map((c) => (
-                        <td key={c}>{c}</td>
+                      {r.map((c, i) => (
+                        <td data-label={["Scope", "Basis", "Units"][i]} key={c}>
+                          {c}
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -289,16 +289,16 @@ export default function Home() {
         </div>
         <section className="wrap" id="compare">
           <span className="eyebrow">Compare</span>
-          <h2>Built for the Middle Ground</h2>
+          <h2>Compare your takeoff options</h2>
           <div className="table-scroll">
-            <table className="min-w-[900px]">
+            <table className="min-w-[900px] mobile-grid comparison">
               <thead>
                 <tr>
                   {[
                     "Approach",
-                    "Cheap Offshore Shops",
-                    "Self-Serve AI Tools (Togal/STACK)",
-                    "Annual AI+QA Platforms (Beam AI)",
+                    "Offshore shops",
+                    "Self-serve AI",
+                    "Annual AI + QA",
                     "CubicMargin",
                   ].map((t) => (
                     <th className="last:bg-primary last:text-white" key={t}>
@@ -310,8 +310,17 @@ export default function Home() {
               <tbody>
                 {comparison.map((r) => (
                   <tr key={r[0]}>
-                    {r.map((c) => (
+                    {r.map((c, i) => (
                       <td
+                        data-label={
+                          [
+                            "",
+                            "Offshore shops",
+                            "Self-serve AI",
+                            "Annual AI + QA",
+                            "CubicMargin",
+                          ][i]
+                        }
                         className="font-sans! last:bg-blue-50 last:text-blue-800 last:font-semibold"
                         key={c}
                       >
@@ -408,6 +417,7 @@ export default function Home() {
           </p>
         </div>
         <div className="flex flex-wrap gap-4 text-sm">
+          <a href="#scope">Division 03 scope</a>
           {links.map(([t, u]) => (
             <a key={t} href={u}>
               {t}

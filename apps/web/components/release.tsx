@@ -77,7 +77,7 @@ export function Readiness({ p, checks }: { p: Project; checks?: number }) {
       className="panel my-5 p-4! grid gap-4"
       aria-label="Bid-day readiness"
     >
-      <div className="flex flex-wrap gap-x-6 gap-y-3 items-center justify-between">
+      <div className="readiness-grid">
         <div>
           <div className="over">Bid-day readiness</div>
           <strong className="mono text-lg text-primary">{score}%</strong>
@@ -150,9 +150,15 @@ export function Impacts({ p }: { p: Project }) {
                 <code className="text-slate-600">
                   {c.ref} · p. {c.page}
                 </code>
-                <code className="break-words text-slate-600">{c.before}</code>
+                <span className="inline-flex gap-2 items-center flex-wrap">
+                  <span className="over">Before</span>
+                  <code className="text-slate-600">{c.before}</code>
+                </span>
                 <span aria-hidden>→</span>
-                <code className="font-semibold text-blue-900">{c.after}</code>
+                <span className="inline-flex gap-2 items-center flex-wrap">
+                  <span className="over text-blue-700">After</span>
+                  <code className="font-semibold text-blue-900">{c.after}</code>
+                </span>
               </div>
             ))
           ) : (
@@ -272,7 +278,8 @@ export function Share({ p }: { p: Project }) {
       </div>
       {temporary && (
         <p className="muted">
-          Demo links expire when this temporary workspace resets.
+          Demo access lasts up to 12 hours and can expire earlier if the
+          temporary workspace clears.
         </p>
       )}
       {url && (
@@ -335,7 +342,7 @@ export function DryTable({
     <div className="grid min-w-0 gap-3">
       <h3>Excel dry-run</h3>
       <div className="table-scroll">
-        <table>
+        <table className="mobile-grid">
           <thead>
             <tr>
               <th>Target</th>
@@ -346,18 +353,18 @@ export function DryTable({
           <tbody>
             {value.rows.map((r) => (
               <tr key={r.code}>
-                <td>
+                <td data-label="Target">
                   <code>
                     {r.sheet}!{r.cell}
                   </code>
                   <div className="over">{r.code}</div>
                 </td>
-                <td className="break-all">
+                <td data-label="Before → Qty" className="break-all">
                   <code>
                     {r.before || "Blank"} → {r.after ?? "Pending"}
                   </code>
                 </td>
-                <td>
+                <td data-label="Protection">
                   <span
                     className={
                       "tag " +
