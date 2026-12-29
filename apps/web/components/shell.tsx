@@ -1,4 +1,6 @@
 "use client";
+import { timeLeft } from "@/lib/readiness";
+import { Palette } from "./palette";
 import { Loading } from "@/components/loading";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -42,6 +44,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="border-b bg-white">
         <div className="w-[94%] mx-auto between py-4">
           <Logo />
+          {qa && <Palette />}
           <div className="side order-3 w-full sm:w-auto sm:order-2 text-sm font-medium gap-6">
             <Link
               className="side text-primary"
@@ -107,9 +110,11 @@ export function Deadline({ p }: { p: Project }) {
     const id = setInterval(() => set(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
-  const remaining = Math.ceil((Date.parse(p.due) - now) / 60000);
+  const { urgent, label } = timeLeft(p.due, now);
   return (
-    <div className="whitespace-nowrap">
+    <div
+      className={"whitespace-nowrap mono " + (urgent ? "text-amber-700" : "")}
+    >
       <time className="text-xs">
         {new Date(p.due).toLocaleString("en-US", {
           timeZone: zones[p.zone],
@@ -121,11 +126,9 @@ export function Deadline({ p }: { p: Project }) {
         })}
       </time>
       {p.status !== "DELIVERED" && (
-        <div className="side text-xs font-sans mt-1 text-slate-600">
+        <div className="side text-xs mono mt-1">
           <Clock size={13} />
-          {remaining < 0
-            ? "Past due"
-            : Math.floor(remaining / 60) + "h " + (remaining % 60) + "m left"}
+          {label}
         </div>
       )}
     </div>
@@ -176,7 +179,12 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
       ) : !rows ? (
         <Loading label="Loading bids…" />
       ) : !rows.length ? (
-        <p className="panel">No bids in this view.</p>
+        <p className="panel">
+          No bids in this view.{" "}
+          {qa
+            ? "Clear the filter or check back after intake."
+            : "Start a new bid package to send your drawings for review."}
+        </p>
       ) : (
         <div className="table-scroll">
           <table>

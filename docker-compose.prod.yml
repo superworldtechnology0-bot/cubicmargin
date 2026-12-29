@@ -24,7 +24,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://localhost:8123/health')"]
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://localhost:8123/health/ready')"]
       interval: 30s
       timeout: 8s
       retries: 4

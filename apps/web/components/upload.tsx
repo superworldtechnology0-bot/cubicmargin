@@ -13,6 +13,7 @@ export async function upload(
   category: string,
   report: Report,
   project?: string,
+  revision_label = "",
 ) {
   if (file.size <= 0 || file.size > 500 * 1024 * 1024)
     throw Error("Upload a file between 1 byte and 500 MB.");
@@ -21,6 +22,7 @@ export async function upload(
   try {
     const grant = await api<Grant>(base + "/presign-upload", {
       filename: file.name,
+      revision_label,
       category,
       size: file.size,
     });

@@ -1,12 +1,13 @@
 """Run python -m backend.fixtures to regenerate the synthetic source package."""
 
-from pathlib import Path
 from io import BytesIO
-from reportlab.pdfgen.canvas import Canvas
-from reportlab.lib.colors import HexColor
+from pathlib import Path
+
+import fitz
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
-import fitz
+from reportlab.lib.colors import HexColor
+from reportlab.pdfgen.canvas import Canvas
 
 NAME = "Apex Logistics Warehouse"
 CONFLICT = "Provide 3,500 PSI concrete for slab-on-grade."

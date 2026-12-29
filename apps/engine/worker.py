@@ -1,12 +1,11 @@
 """Durable job records, idempotent Celery dispatch, and tenant-scoped mail outbox."""
 
 import asyncio
-import html
 import json
 import os
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
-import resend
 from celery import Celery
 from sqlalchemy import select
 
@@ -14,6 +13,7 @@ from backend.documents import analyze, extract
 
 from . import storage
 from .database import MODE, add, audit, engine, one, query, session
+from .mail import send
 from .models import Job, Mail, Organization, Project, Schedule, Sheet, ident, now
 from .workflow import SHAPES, docs, files, notify, save_risk
 
@@ -175,7 +175,18 @@ async def index(org, pid):
                 db,
                 os.getenv("CM_NOTIFY"),
                 "Civil review requested",
-                p.title + " is ready for measurement.",
+                p.title
+                + " is ready for measurement. Bid due "
+                + p.bid_due_at.astimezone(
+                    ZoneInfo(
+                        {
+                            "EST": "America/New_York",
+                            "CST": "America/Chicago",
+                            "MST": "America/Denver",
+                            "PST": "America/Los_Angeles",
+                        }[p.zone]
+                    )
+                ).strftime("%b %d, %Y · %I:%M %p %Z"),
                 f"/workbench/projects/{pid}",
             )
             audit(
@@ -197,21 +208,6 @@ async def index(org, pid):
             audit(db, p, None, "INDEX_FAILED", reason=type(error).__name__)
             await db.commit()
             raise RuntimeError("Indexing failed; inspect job status") from None
-
-
-def send(m):
-    resend.api_key = os.environ["RESEND_API_KEY"]
-    link = html.escape(os.environ["WEB_ORIGIN"].rstrip("/") + m.link, quote=True)
-    body = f'<main style="font:16px Arial;color:#0f172a"><h2 style="color:#1d4ed8">CubicMargin</h2><h3>{html.escape(m.subject)}</h3><p>{html.escape(m.body)}</p><a href="{link}">Open secure workspace</a><p>Division 03 · Commercial concrete</p></main>'
-    resend.Emails.send(
-        {
-            "from": os.environ["CM_FROM"],
-            "to": [m.recipient],
-            "subject": "CubicMargin · " + m.subject,
-            "html": body,
-        },
-        {"idempotency_key": "cm-" + m.id},
-    )
 
 
 async def sweep():

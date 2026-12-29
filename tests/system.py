@@ -1,16 +1,21 @@
 """Full, disposable PostgreSQL/Redis/private MinIO acceptance test."""
 
-import asyncio, os, secrets, time
-from zipfile import ZipFile
+import asyncio
+import os
+import secrets
+import time
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
+
 import httpx
-from apps.engine.provision import provision
-from apps.engine.database import engine, session, many, one
-from apps.engine.models import Signoff, Event, Job, Organization, Line, Mail, Project
 from sqlalchemy import select
-from backend.fixtures import sources, MAPPING
+
+from apps.engine.database import engine, many, one, session
+from apps.engine.models import Event, Job, Line, Mail, Organization, Signoff
+from apps.engine.provision import provision
 from backend.compiler import formulas, workbook
+from backend.fixtures import MAPPING, sources
 
 assert os.environ.get("APP_ENV") == "demo" and os.environ["S3_ENDPOINT"].startswith(
     "http://127.0.0.1:"
@@ -147,6 +152,11 @@ for _ in range(75):
 assert d["status"] == "AI_READY_FOR_QA", d.get("error")
 assert len(d["sheets"]) == 6 and len(d["risks"]) == 4 and len(d["schedules"]) == 3
 assert "risks" not in client.get(path).json()
+assert client.get(path + "/rfi").status_code == 403
+post(client, path + "/share", 403)
+assert staff.get("/health/ready").json()["ok"]
+assert "rows" in post(staff, path + "/dry-run", template=template)
+post(otherqa, path + "/dry-run", 404, template=template)
 assert client.get(path + "/file/marked").status_code == 404
 
 
@@ -179,6 +189,11 @@ send(staff, "Bluebeam.csv", "BLUEBEAM_CSV")
 d = staff.get(path).json()
 act("upload", waste="0", lap="12")
 assert d["roll"]["kpi"] == ["785.50", "1420.00", "24.85"], d["roll"]
+assert d["readiness"]["calibrated"] == 6
+assert post(staff, path + "/dry-run", template=template)["safe"]
+rfi = staff.get(path + "/rfi").json()
+assert "RFI-001" in rfi["email"] and rfi["rows"]
+assert staff.get(path + "/rfi.pdf").status_code == 307
 act("compile", template=template)
 for i in range(8):
     post(
@@ -213,6 +228,20 @@ post(
     calibration_reference_grid=grid,
 )
 assert outsider.get(path + "/file/bundle").status_code == 404
+post(outsider, path + "/share", 404)
+post(staff, path + "/share", 403)
+token = post(client, path + "/share")["token"]
+summary = post(outsider, "/share", token=token)
+assert (
+    summary["signer"] == "Civil Reviewer"
+    and "docs" not in summary
+    and "id" not in summary
+)
+post(outsider, "/share", 404, token=token + "a")
+post(client, path + "/share/revoke")
+post(outsider, "/share", 404, token=token)
+assert client.get(path + "/rfi").json() == rfi
+print("Dry run, RFI, readiness and revocable read-only access passed.")
 resp = client.get(path + "/file/bundle")
 assert resp.status_code == 307 and "X-Amz-Expires=600" in resp.headers["location"]
 archive = ZipFile(
@@ -220,7 +249,7 @@ archive = ZipFile(
         httpx.get(resp.headers["location"], trust_env=False).raise_for_status().content
     )
 )
-assert len(archive.namelist()) == 3 and archive.testzip() is None
+assert len(archive.namelist()) == 4 and archive.testzip() is None
 assert formulas(workbook(archive.read("02 Client Bid.xlsx"))) == formulas(
     workbook(fx["Bid Template.xlsx"])
 )

@@ -93,6 +93,11 @@ def formulas(w):
 def compile_excel(raw, mapping, sheet, roll, risks, docs):
     w = workbook(raw)
     validate(w, mapping, sheet)
+    from .release import dry_run
+
+    check = dry_run(raw, sheet, mapping, roll["totals"])
+    if check["issues"]:
+        raise ValueError(check["issues"][0])
     before = formulas(w)
     for k, v in roll["totals"].items():
         if k not in mapping and not (

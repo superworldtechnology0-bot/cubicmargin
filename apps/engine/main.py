@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from backend import release as rel
 from backend.compiler import preview, validate, workbook
 
 from . import storage as store
@@ -38,6 +40,7 @@ from .models import (
 from .worker import enqueue, start
 
 ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")
+ORIGINS = [item.strip() for item in os.getenv("ALLOWED_ORIGINS", ORIGIN).split(",")]
 ZONES = dict(
     EST="America/New_York",
     CST="America/Chicago",
@@ -60,7 +63,7 @@ async def lifespan(app):
                 raise RuntimeError("Use a database role subject to tenant policies")
             if (
                 await con.scalar(sa.text("select version_num from alembic_version"))
-                != "0003"
+                != "0004"
             ):
                 raise RuntimeError("Run migrations before accepting bids")
             if not await con.scalar(
@@ -79,7 +82,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.include_router(routes)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[ORIGIN],
+    allow_origins=ORIGINS,
     allow_methods=["POST", "GET"],
     allow_headers=["Content-Type", "Authorization"],
     allow_credentials=True,
@@ -88,9 +91,28 @@ app.add_middleware(
 
 @app.middleware("http")
 async def secure(req: Request, next):
-    if req.method == "POST" and req.headers.get("origin") not in (None, ORIGIN):
+    if req.method == "POST" and req.headers.get("origin") not in (None, *ORIGINS):
         return JSONResponse({"detail": "Unexpected origin"}, 403)
-    response = await next(req)
+    started = time.monotonic()
+    status = 500
+    try:
+        response = await next(req)
+        status = response.status_code
+    finally:
+        print(
+            json.dumps(
+                dict(
+                    event="http",
+                    route=getattr(req.scope.get("route"), "path", "unknown"),
+                    method=req.method,
+                    status=status,
+                    duration_ms=round((time.monotonic() - started) * 1000),
+                )
+            ),
+            flush=True,
+        )
+    if MODE == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -99,7 +121,7 @@ async def secure(req: Request, next):
 
 @app.exception_handler(ValueError)
 async def invalid(req, e):
-    return JSONResponse({"detail": str(e)[:260]}, 422)
+    return JSONResponse({"detail": str(e)[:260], "code": type(e).__name__}, 422)
 
 
 @app.exception_handler(ClientError)
@@ -109,11 +131,21 @@ async def unavailable(req, e):
     )
 
 
+@app.get("/health/live")
+def alive():
+    return {"ok": True}
+
+
+@app.get("/health/ready")
 @app.get("/health")
 async def health():
-    await redis.ping()
-    async with engine.connect() as c:
-        await c.execute(sa.text("SELECT 1"))
+    try:
+        await redis.ping()
+        await asyncio.to_thread(store.client().head_bucket, Bucket=store.bucket())
+        async with engine.connect() as c:
+            await c.execute(sa.text("SELECT 1"))
+    except Exception:
+        raise HTTPException(503, "Dependency unavailable") from None
     return {"ok": True}
 
 
@@ -128,6 +160,7 @@ class Lead(BaseModel):
 
 @app.post("/lead")
 async def lead(body: Lead, req: Request):
+    await throttle("cm:lead:global", 120, 600)
     await throttle("cm:lead:" + body.email.lower(), 4, 3600)
     async with session() as db:
         org = await db.scalar(
@@ -145,6 +178,13 @@ async def lead(body: Lead, req: Request):
             " · ".join(body.model_dump().values()),
             "/workbench",
         )
+        wf.notify(
+            db,
+            body.email,
+            "Bid test request received",
+            "We received your Division 03 bid test request. Our team will confirm scope and arrange secure intake.",
+            "/login",
+        )
         await db.commit()
     return {"ok": True}
 
@@ -157,7 +197,10 @@ def tools(ctx=Depends(staff)):
 @app.post("/measure")
 def compute(body: dict, ctx=Depends(staff)):
     return measure(
-        *(body.get(k, "") for k in ["shape", "length", "width", "depth"]),
+        body.get("shape"),
+        body.get("length"),
+        body.get("width"),
+        body.get("depth"),
         body.get("waste"),
     )
 
@@ -201,6 +244,7 @@ def grant(org, key, b, uid):
 @app.post("/templates/presign-upload")
 async def template_upload(b: Upload, ctx=Depends(staff)):
     db, u, org = ctx
+    await throttle(f"cm:put:{org.id}:{u.id}", 160, 900)
     if b.category != "CLIENT_TEMPLATE":
         raise ValueError("Choose an Excel workbook")
     key = store.newkey(org.id, "templates", "staging")
@@ -349,7 +393,17 @@ def access(p, u, category):
 async def presign(id: UUID, b: Upload, ctx=Depends(auth)):
     db, u, org = ctx
     p = await wf.project(db, id, True)
+    await throttle(f"cm:put:{org.id}:{u.id}", 160, 900)
     access(p, u, b.category)
+    if b.revision_label and (
+        b.category not in wf.REVIEW
+        or not p.quantity_history.get("base")
+        or not any(
+            x.file_category == "ADDENDUM" and x.id == b.revision_label
+            for x in await wf.files(db, p)
+        )
+    ):
+        raise ValueError("Import Rev 0 first and select a project addendum")
     key = store.newkey(org.id, p.id, "staging")
     f = add(
         db,
@@ -440,7 +494,9 @@ async def download(id: UUID, key: str, ctx=Depends(auth)):
     db, u, org = ctx
     p = await wf.project(db, id)
     rows = await wf.files(db, p)
-    links = {f.id: (f.r2_key, None) for f in rows if f.file_category in wf.INPUTS}
+    links: dict[str, tuple[str, str | None]] = {
+        f.id: (f.r2_key, None) for f in rows if f.file_category in wf.INPUTS
+    }
     if u.role != "CLIENT_USER":
         t = await one(db, Template, id=p.client_template_id)
         links["template"] = (t.r2_file_key, "Template.xlsx")
@@ -533,7 +589,7 @@ async def action(
         idx = b.get("index")
         if verb == "sheet":
             ss = await wf.sheets(db, p)
-            if type(idx) != int or not 0 <= idx < len(ss):
+            if type(idx) is not int or not 0 <= idx < len(ss):
                 raise ValueError("Select a sheet")
             s = ss[idx]
             s.sheet_number = str(b.get("number", "")).strip()[:100]
@@ -546,7 +602,7 @@ async def action(
                 raise ValueError("Metric scale rejected")
         elif verb == "schedule":
             rr = await wf.schedules(db, p)
-            if type(idx) != int or not -1 <= idx < len(rr):
+            if type(idx) is not int or not -1 <= idx < len(rr):
                 raise ValueError("Select an existing schedule")
             row = {
                 k: str(b.get(k, ""))[:120]
@@ -617,3 +673,99 @@ async def action(
         audit(db, p, u.id, verb.upper(), revision=p.revision)
     await db.commit()
     return await wf.view(db, p, u, org)
+
+
+@app.post("/templates/dry-run")
+async def inspect_map(b: MapTemplate, ctx=Depends(staff)):
+    _, _, raw = await template_file(ctx, b)
+    return await asyncio.to_thread(rel.dry_run, raw, b.sheet, b.mapping)
+
+
+class TemplateChoice(BaseModel):
+    template: UUID
+
+
+@app.post("/projects/{id}/dry-run")
+async def inspect_quantities(id: UUID, b: TemplateChoice, ctx=Depends(staff)):
+    db, _, org = ctx
+    p = await wf.project(db, id)
+    t = await one(db, Template, id=str(b.template))
+    if not t:
+        raise HTTPException(404, "Template not found")
+    raw = await asyncio.to_thread(store.get, org.id, t.r2_file_key)
+    cfg = t.mapping_config_json
+    return await asyncio.to_thread(
+        rel.dry_run, raw, cfg["sheet"], cfg["mapping"], p.rollup_json.get("totals")
+    )
+
+
+@app.get("/projects/{id}/rfi")
+@app.get("/projects/{id}/rfi.pdf")
+async def rfis(id: UUID, req: Request, ctx=Depends(auth)):
+    db, u, org = ctx
+    p = await wf.project(db, id)
+    if u.role == "CLIENT_USER" and p.status != "DELIVERED":
+        raise HTTPException(403, "Await QA release")
+    data = dict(
+        title=p.title, docs=wf.docs(await wf.files(db, p)), risks=await wf.risks(db, p)
+    )
+    if req.url.path.endswith(".pdf"):
+        await throttle(f"cm:rfi:{org.id}:{u.id}", 40, 600)
+        raw = await asyncio.to_thread(rel.rfi_pdf, data)
+        key = await asyncio.to_thread(store.put, org.id, p.id, raw, "pdf")
+        return RedirectResponse(store.signed(org.id, key, rel.RFI_FILE))
+    return rel.pack(data)
+
+
+@app.post("/projects/{id}/share")
+@app.post("/projects/{id}/share/revoke")
+async def share(id: UUID, req: Request, ctx=Depends(auth)):
+    db, u, org = ctx
+    await throttle(f"cm:grant:{org.id}:{u.id}", 20, 600)
+    p = await wf.project(db, id, True)
+    if u.role != "CLIENT_USER" or p.status != "DELIVERED":
+        raise HTTPException(403, "Delivered client projects only")
+    if req.url.path.endswith("/revoke"):
+        p.executive_access = {}
+        result = {"revoked": True}
+        event = "EXECUTIVE_REVOKED"
+    else:
+        token, p.executive_access = rel.issue(
+            os.environ["CM_SESSION_KEY"], org.id, p.id
+        )
+        result = {"token": token, "expires": p.executive_access["expires"]}
+        event = "EXECUTIVE_CREATED"
+    audit(db, p, u.id, event)
+    await db.commit()
+    return result
+
+
+class ReadOnly(BaseModel):
+    token: str = Field(min_length=20, max_length=2048)
+
+
+@app.post("/share")
+async def read_share(b: ReadOnly, req: Request):
+    await throttle("cm:read:" + str(req.client.host if req.client else "edge"), 240, 60)
+    try:
+        org, pid, _, _ = rel.decode_link(os.environ["CM_SESSION_KEY"], b.token)
+    except ValueError:
+        raise HTTPException(404, "Link expired or revoked") from None
+    async with session(org) as db:
+        p = await wf.project(db, pid)
+        if p.status != "DELIVERED" or not rel.authorized(p.executive_access, b.token):
+            raise HTTPException(404, "Link expired or revoked")
+        sig = await one(db, wf.Signoff, project_id=p.id)
+        return rel.executive(
+            dict(
+                title=p.title,
+                location=p.project_location,
+                status=p.status,
+                signer=sig.qa_engineer_name_snapshot,
+                signed=sig.signed_off_at.isoformat(),
+                grid=sig.calibration_reference_grid,
+                docs=wf.docs(await wf.files(db, p)),
+                roll=p.rollup_json,
+                risks=await wf.risks(db, p),
+            )
+        )

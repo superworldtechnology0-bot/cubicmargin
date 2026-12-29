@@ -1,15 +1,16 @@
 """Compatibility imports for the original four-sided footing worksheet."""
 
+from apps.engine.bluebeam import read_rows
+from apps.engine.bluebeam import rollup as _rollup
 from apps.engine.imperial import (
     UNITS,
+    decimal,
     feet,
     fmt,
-    steel,
-    decimal,
     pct,
-    measure as _measure,
+    steel,
 )
-from apps.engine.bluebeam import read_rows, rollup as _rollup
+from apps.engine.imperial import measure as _measure
 
 
 def rollup(data, waste="0", lap="0", schedules=(), sheets=None):
@@ -17,7 +18,20 @@ def rollup(data, waste="0", lap="0", schedules=(), sheets=None):
     return _rollup(data, waste, lap, schedules, sheets)
 
 
-def measure(shape, l, w, h, waste="0"):
+__all__ = [
+    "UNITS",
+    "feet",
+    "fmt",
+    "steel",
+    "decimal",
+    "pct",
+    "measure",
+    "rollup",
+    "read_rows",
+]
+
+
+def measure(shape, length_ft, w, h, waste="0"):
     return _measure(
-        "Spread footing" if shape == "Wall footing" else shape, l, w, h, waste
+        "Spread footing" if shape == "Wall footing" else shape, length_ft, w, h, waste
     )

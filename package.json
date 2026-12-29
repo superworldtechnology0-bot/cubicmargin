@@ -14,7 +14,8 @@
     "api": ".venv/bin/uvicorn backend.main:app --port 8123",
     "test": ".venv/bin/python -m pytest backend/tests -q",
     "prebuild": "node scripts/pdfjs.mjs",
-    "predev": "node scripts/pdfjs.mjs"
+    "predev": "node scripts/pdfjs.mjs",
+    "test:web": "node --test tests/frontend.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.37",

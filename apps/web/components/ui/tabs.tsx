@@ -45,8 +45,35 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const bar = ref.current;
+    if (!bar) return;
+    const update = () => {
+      const active = bar.querySelector<HTMLElement>(
+        '[role="tab"][data-state="active"]',
+      );
+      if (!active) return;
+      bar.style.setProperty("--active-x", active.offsetLeft + "px");
+      bar.style.setProperty("--active-w", active.offsetWidth + "px");
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(bar, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-state"],
+    });
+    const resize = new ResizeObserver(update);
+    resize.observe(bar);
+    update();
+    return () => {
+      observer.disconnect();
+      resize.disconnect();
+    };
+  }, []);
   return (
     <TabsPrimitive.List
+      ref={ref}
       data-slot="tabs-list"
       data-variant={variant}
       className={cn(tabsListVariants({ variant }), className)}

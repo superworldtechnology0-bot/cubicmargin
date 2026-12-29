@@ -1,6 +1,7 @@
 """Validate the same configuration before starting either process."""
 
 import os
+import re
 import ssl
 from decimal import Decimal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -34,6 +35,8 @@ def validate(env=None):
             "CM_FROM",
             "CM_NOTIFY",
             "WEB_ORIGIN",
+            "ALLOWED_ORIGINS",
+            "CM_SCRATCH",
         ]
     if provider != "offline":
         required += [
@@ -59,6 +62,19 @@ def validate(env=None):
     if not e["REDIS_URL"].startswith(("redis://", "rediss://")):
         raise RuntimeError("Invalid Redis URL")
     if mode == "production":
+        origins = [item.strip() for item in e["ALLOWED_ORIGINS"].split(",")]
+        if e["WEB_ORIGIN"] not in origins or any(
+            not re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]+)?", domain)
+            for domain in origins
+        ):
+            raise RuntimeError("Use exact HTTPS origins including WEB_ORIGIN")
+        scratch = os.path.realpath(e["CM_SCRATCH"])
+        if (
+            not os.path.isdir(scratch)
+            or not os.access(scratch, os.W_OK)
+            or scratch.startswith("/tmp")
+        ):
+            raise RuntimeError("Use a dedicated writable scratch mount")
         if not e["WEB_ORIGIN"].startswith("https://") or not e[
             "S3_ENDPOINT"
         ].startswith("https://"):

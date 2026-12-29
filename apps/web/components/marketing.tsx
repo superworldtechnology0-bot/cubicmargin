@@ -128,6 +128,14 @@ function DraftRfi({ index }: { index: number }) {
 export function Preview() {
   return (
     <div className="paper" id="shield">
+      <div className="relative flex items-center justify-center py-3 bg-slate-50 border-b">
+        <div aria-hidden className="absolute left-4 side">
+          {[1, 2, 3].map((i) => (
+            <span key={i} className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+          ))}
+        </div>
+        <span className="over">Bid file preview</span>
+      </div>
       <div className="between p-5 md:px-7">
         <div className="side font-semibold tracking-tight">
           <Building2 className="text-primary" />

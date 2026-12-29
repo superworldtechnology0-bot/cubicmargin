@@ -1,12 +1,16 @@
-import os, asyncio
-from datetime import datetime, timezone, timedelta
+import asyncio
+import os
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+
 from celery import Celery
+
 from . import fixtures as fx
-from .store import session, Record, get, put, record, uid
-from .documents import analyze, extract, assess, Risk
-from .quantities import rollup, measure, feet
-from .compiler import compile_excel, report, verified, bundle, validate, workbook
+from . import release as rel
+from .compiler import bundle, compile_excel, report, validate, verified, workbook
+from .documents import Risk, analyze, assess, extract
+from .quantities import feet, measure, rollup
+from .store import Record, get, put, record, session, uid
 
 CHECKS = [
     "Grid scale calibrated",
@@ -112,7 +116,11 @@ def deliver(d, checks, grid, name):
             "Verified by " + name + "   /   " + grid + "   /   8 of 8 checks complete",
         )
     )
-    d["bundle"] = put(bundle({v: get(d[k]) for k, v in FILES.items()}))
+    d["bundle"] = put(
+        bundle(
+            {**{v: get(d[k]) for k, v in FILES.items()}, rel.RFI_FILE: rel.rfi_pdf(d)}
+        )
+    )
     d.update(
         grid=grid,
         checks=checks,

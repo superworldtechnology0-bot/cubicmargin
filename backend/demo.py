@@ -1,43 +1,52 @@
-import os, json, secrets, hmac
+import hmac
+import json
+import os
+import secrets
 
 if os.getenv("APP_ENV", "demo") != "demo":
     raise RuntimeError("The fixture API is restricted to demo mode")
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
+from typing import Any
 from zoneinfo import ZoneInfo
-from contextlib import asynccontextmanager
-import fitz, httpx
+
+import fitz
+import httpx
 from fastapi import (
-    FastAPI,
-    Request,
-    Response,
-    HTTPException,
+    BackgroundTasks,
     Depends,
-    UploadFile,
+    FastAPI,
     File,
     Form,
-    BackgroundTasks,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
 )
 from fastapi.responses import JSONResponse
-from itsdangerous import URLSafeTimedSerializer, BadSignature
-from sqlalchemy.orm.exc import StaleDataError
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
-from .store import Base, engine, session, items, Record, record, put, get
+from sqlalchemy.orm.exc import StaleDataError
+
+from apps.engine.bluebeam import rollup
+from apps.engine.imperial import UNITS, measure
+
+from . import release as rel
+from .compiler import preview
 from .service import (
     CHECKS,
     FILES,
-    seed,
-    index_project,
-    run_index,
     compile_bid,
     deliver,
+    index_project,
     invalidate,
-    parse_risk,
     make_template,
+    parse_risk,
+    run_index,
+    seed,
 )
-from .compiler import preview
-from apps.engine.imperial import measure, UNITS
-from apps.engine.bluebeam import rollup
+from .store import Base, Record, engine, get, items, put, record, session
 
 DEMO = os.getenv("CM_DEMO", "1") == "1"
 PEOPLE = {
@@ -117,6 +126,16 @@ async def find(db, id, u, kind="project"):
 def visible(rec, u):
     d = deepcopy(rec.data)
     d.pop("pages", None)
+    d["readiness"] = rel.readiness(
+        d.get("sheets", []),
+        d.get("risks", []),
+        d.get("roll"),
+        d["status"] == "DELIVERED",
+    )
+    d["share_until"] = d.pop("access", {}).get("expires")
+    if u["role"] != "CLIENT_USER" or d["status"] == "DELIVERED":
+        d["impacts"] = rel.impacts(d)
+    d.pop("history", None)
     if u["role"] == "CLIENT_USER":
         for k in ["sheets", "schedules", "export", "no_findings"]:
             d.pop(k, None)
@@ -224,7 +243,7 @@ async def create(
     if u["role"] != "CLIENT_USER":
         raise HTTPException(403)
     f = await req.form()
-    d = {
+    d: dict[str, Any] = {
         k: str(f.get(k, "")).strip()[:350]
         for k in ["title", "location", "gc", "due", "zone", "template", "notes"]
     }
@@ -248,7 +267,11 @@ async def create(
                 continue
             raw = await upload(entry)
             pdf(raw)
-            docs.append(dict(kind=k, name=entry.filename[:110], id=put(raw)))
+            docs.append(
+                dict(
+                    kind=k, name=str(getattr(entry, "filename", ""))[:110], id=put(raw)
+                )
+            )
         if k != "addenda" and not any(x["kind"] == k for x in docs):
             raise ValueError("Drawings and manual required")
     d.update(
@@ -318,7 +341,10 @@ def tools(u=Depends(staff)):
 @app.post("/measure")
 def calculate(body: dict, u=Depends(staff)):
     return measure(
-        *[body.get(k, "") for k in ["shape", "length", "width", "depth"]],
+        body.get("shape"),
+        body.get("length"),
+        body.get("width"),
+        body.get("depth"),
         body.get("waste", "0"),
     )
 
@@ -428,10 +454,12 @@ async def action(
     if d["status"] in ["DELIVERED", "INTAKE", "PROCESSING_AI"]:
         raise HTTPException(409, "Project is locked")
     form = action == "upload"
-    b = await req.form() if form else await req.json()
+    b: Any = await req.form() if form else await req.json()
     if str(b.get("revision")) != str(rec.revision):
         raise HTTPException(409, "Project changed. Reload to review.")
     if action == "deliver":
+        if u["role"] != "QA_ENGINEER":
+            raise HTTPException(403, "A named QA engineer must sign")
         deliver(d, b.get("checks", []), str(b.get("grid", "")), u["name"])
         tasks.add_task(notify, "Bid delivery", d["title"] + " · " + d["signer"])
     elif action == "compile":
@@ -457,6 +485,14 @@ async def action(
                 d["roll"] = rollup(
                     get(d["export"]), d["waste"], d["lap"], d.get("schedules", [])
                 )
+                source = str(b.get("revision_label") or "")
+                if source and not any(
+                    doc["kind"] == "addenda" and doc["id"] == source
+                    for doc in d["docs"]
+                ):
+                    raise ValueError("Unknown addendum")
+                d["history"] = rel.revisions(d.get("history", {}), source, d["roll"])
+                d["roll"]["source"] = source
         elif action == "sheet":
             s = d["sheets"][int(b["index"])]
             for k in ["number", "title", "scale"]:
@@ -499,3 +535,76 @@ async def action(
     rec.data = d
     await db.commit()
     return visible(rec, u)
+
+
+@app.post("/templates/dry-run")
+async def inspect_map(
+    file: UploadFile = File(),
+    sheet: str = Form(),
+    mapping: str = Form(),
+    u=Depends(staff),
+):
+    return rel.dry_run(await upload(file), sheet, json.loads(mapping))
+
+
+@app.post("/projects/{id}/dry-run")
+async def inspect_totals(id: str, b: dict, u=Depends(staff), db=Depends(database)):
+    r = await find(db, id, u)
+    t = await find(db, b["template"], u, "template")
+    if t.org != r.org:
+        raise HTTPException(404)
+    return rel.dry_run(
+        get(t.data["file"]),
+        t.data["sheet"],
+        t.data["mapping"],
+        r.data.get("roll", {}).get("totals"),
+    )
+
+
+@app.get("/projects/{id}/rfi")
+@app.get("/projects/{id}/rfi.pdf")
+async def rfis(id: str, req: Request, u=Depends(user), db=Depends(database)):
+    d = (await find(db, id, u)).data
+    if u["role"] == "CLIENT_USER" and d["status"] != "DELIVERED":
+        raise HTTPException(403)
+    if req.url.path.endswith(".pdf"):
+        return Response(
+            rel.rfi_pdf(d),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{rel.RFI_FILE}"'},
+        )
+    return rel.pack(d)
+
+
+@app.post("/projects/{id}/share")
+@app.post("/projects/{id}/share/revoke")
+async def share(id: str, req: Request, u=Depends(user), db=Depends(database)):
+    r = await find(db, id, u)
+    if u["role"] != "CLIENT_USER" or r.data["status"] != "DELIVERED":
+        raise HTTPException(403, "Delivered client projects only")
+    if req.url.path.endswith("/revoke"):
+        r.data = dict(r.data, access={})
+        await db.commit()
+        return {"revoked": True}
+    token, state = rel.issue(SECRET, r.org, id, req.scope.get("cm_workspace", ""))
+    r.data = dict(r.data, access=state)
+    await db.commit()
+    return {"token": token, "expires": state["expires"]}
+
+
+@app.post("/share")
+async def read_share(b: dict, db=Depends(database)):
+    try:
+        token = b.get("token", "")
+        org, pid, _, _ = rel.decode_link(SECRET, token)
+    except ValueError:
+        raise HTTPException(404, "Link expired or revoked") from None
+    r = await db.get(Record, pid)
+    if (
+        not r
+        or r.kind != "project"
+        or r.org != org
+        or not rel.authorized(r.data.get("access"), token)
+    ):
+        raise HTTPException(404, "Link expired or revoked")
+    return rel.executive(r.data)

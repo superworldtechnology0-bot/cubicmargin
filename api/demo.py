@@ -6,13 +6,18 @@ import shutil
 import tempfile
 from pathlib import Path
 from secrets import token_hex
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-enabled = os.getenv("APP_ENV","demo")=="demo" and not os.getenv("CM_API_URL") and os.getenv("CM_DEMO", "1") == "1"
+enabled = (
+    os.getenv("APP_ENV", "demo") == "demo"
+    and not os.getenv("CM_API_URL")
+    and os.getenv("CM_DEMO", "1") == "1"
+)
 if enabled:
     # A fresh directory per worker. Use an independent SQLite copy per browser.
     root = Path(tempfile.mkdtemp(prefix="cm-demo-"))
@@ -20,16 +25,17 @@ if enabled:
         CM_DATA=str(root),
         DATABASE_URL=f"sqlite+aiosqlite:///{root}/starter.db",
         CM_DEMO="1",
-        CM_PROVIDER="replay",
         S3_BUCKET="",
         REDIS_URL="",
         RESEND_API_KEY="",
         CM_SESSION_KEY=token_hex(32),
     )
-    from backend.main import app as service, tokens
-    from backend.store import Base, engine, session, request_engine
-    from backend.service import seed
     from itsdangerous import BadSignature
+
+    from backend.main import app as service
+    from backend.main import tokens
+    from backend.service import seed
+    from backend.store import Base, engine, request_engine, session
 
     lock = asyncio.Lock()
     initialized = False
@@ -51,9 +57,10 @@ if enabled:
         async def __call__(self, scope, receive, send):
             if scope["type"] != "http":
                 return await self.app(scope, receive, send)
-            req = Request(scope)
+            req = Request(scope,receive)
             path = req.query_params.get("route", "").lstrip("/")
             if path.split("/")[0] not in {
+                "share",
                 "accounts",
                 "login",
                 "logout",
@@ -75,6 +82,29 @@ if enabled:
                 query_string=b"",
             )
             browser = req.cookies.get("cm_preview", "")
+            if path == "share":
+                from backend.release import decode_link
+
+                try:
+                    grant = (await req.json())["token"]
+                    _, _, _, owner = decode_link(os.environ["CM_SESSION_KEY"], grant)
+                    if not owner or not owner.isalnum():
+                        raise ValueError()
+                    browser = tokens.dumps({"workspace": owner})
+                except (ValueError, KeyError, TypeError):
+                    return await JSONResponse(
+                        {"detail": "Link expired or revoked"}, 404
+                    )(scope, receive, send)
+
+                async def replay():
+                    return {
+                        "type": "http.request",
+                        "body": await req.body(),
+                        "more_body": False,
+                    }
+
+                receive = replay
+
             try:
                 identity = tokens.loads(browser, max_age=43200)
                 if not isinstance(identity, dict) or "workspace" not in identity:
@@ -103,6 +133,7 @@ if enabled:
 
             if path in {"accounts", "login", "logout", "me"}:
                 return await service(scope, receive, private)
+            scope["cm_workspace"] = key
             await starter()
             dest = root / (key + ".db")
             if not dest.exists():

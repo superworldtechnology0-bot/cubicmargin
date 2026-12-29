@@ -1,10 +1,12 @@
 """Run against the local demo API with the full service stack enabled."""
 
+import os
+from io import BytesIO
 from pathlib import Path
 from time import sleep
-from io import BytesIO
 from zipfile import ZipFile
-import httpx, os
+
+import httpx
 
 root = Path(".data/apex")
 with httpx.Client(
@@ -37,7 +39,7 @@ with httpx.Client(
     assert p["status"] == "AI_READY_FOR_QA"
     assert "risks" not in p
     z = ZipFile(BytesIO(c.get("/projects/apex/file/bundle").raise_for_status().content))
-    assert len(z.namelist()) == 3
+    assert len(z.namelist()) == 4
     c.post("/login", json={"account": "engineer"}).raise_for_status()
     p = c.get("/projects/" + id).raise_for_status().json()
     assert (

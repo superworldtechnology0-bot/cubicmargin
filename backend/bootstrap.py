@@ -1,9 +1,11 @@
 """Create a private local MinIO bucket after Compose startup."""
 
-from .store import BUCKET, s3
-from botocore.exceptions import ClientError
-from urllib.parse import urlparse
 import os
+from urllib.parse import urlparse
+
+from botocore.exceptions import ClientError
+
+from .store import BUCKET, s3
 
 if __name__ == "__main__":
     if urlparse(os.environ["S3_ENDPOINT"]).hostname not in {

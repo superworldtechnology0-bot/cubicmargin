@@ -174,6 +174,9 @@ def put_bundle(org, pid, entries):
     with tempfile.TemporaryFile(dir=os.getenv("CM_SCRATCH")) as out:
         with ZipFile(out, "w") as archive:
             for name, file in entries:
+                if isinstance(file, bytes):
+                    archive.writestr(name, file)
+                    continue
                 digest = hashlib.sha256()
                 with (
                     contextlib.closing(

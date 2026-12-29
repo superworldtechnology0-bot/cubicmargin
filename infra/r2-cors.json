@@ -1,9 +1,13 @@
-[
-  {
-    "AllowedOrigins": ["https://cubicmargin.com"],
-    "AllowedMethods": ["GET", "HEAD", "PUT"],
-    "AllowedHeaders": ["Content-Type", "Range", "If-Range", "If-None-Match"],
-    "ExposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
-    "MaxAgeSeconds": 600
-  }
-]
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://cubicmargin.com"],
+        "methods": ["GET", "HEAD", "PUT"],
+        "headers": ["Content-Type", "Range", "If-Range", "If-None-Match"]
+      },
+      "exposeHeaders": ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+      "maxAgeSeconds": 600
+    }
+  ]
+}

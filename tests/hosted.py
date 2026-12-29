@@ -1,6 +1,8 @@
-from api.demo import app
-from fastapi.testclient import TestClient
 from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from api.demo import app
 
 # Check that independent browsers cannot share an uploaded bid.
 with (
@@ -47,3 +49,11 @@ with (
     p = x.get(route("/projects/" + a)).raise_for_status().json()
     assert p["status"] == "AI_READY_FOR_QA"
     print("Session isolation verified and ready,", len(p["sheets"]), len(p["risks"]))
+    client(x, "login", {"account": "client"})
+    token = client(x, "/projects/apex/share", {})["token"]
+    y.cookies.clear()
+    assert client(y, "/share", {"token": token})["signer"] == "Morgan Ellis"
+    assert y.get(route("/projects/apex")).status_code == 401
+    client(x, "/projects/apex/share/revoke", {})
+    assert y.post(route("/share"), json={"token": token}).status_code == 404
+    print("Anonymous executive view and revocation passed")

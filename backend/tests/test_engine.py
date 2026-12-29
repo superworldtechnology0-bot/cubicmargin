@@ -1,12 +1,14 @@
-import pytest
-from io import BytesIO
 from decimal import Decimal as D
+from io import BytesIO
 from zipfile import ZipFile
+
 import fitz
+import pytest
+
 from backend import fixtures as fx
-from backend.documents import chunks, verify, analyze
-from backend.quantities import feet, measure, steel, rollup
-from backend.compiler import workbook, compile_excel, FormulaOverwriteGuard, formulas
+from backend.compiler import FormulaOverwriteGuard, compile_excel, formulas, workbook
+from backend.documents import analyze, chunks, verify
+from backend.quantities import feet, measure, rollup, steel
 
 
 @pytest.mark.parametrize(
@@ -199,7 +201,7 @@ def test_gate(client):
     change("compile", 409)
     auth(client, "client")
     z = ZipFile(BytesIO(client.get(path + "/file/bundle").content))
-    assert len(z.namelist()) == 3
+    assert len(z.namelist()) == 4
     report = fitz.open(stream=z.read("03 Margin Shield.pdf"), filetype="pdf")
     assert len(report) == 1 and "Morgan Ellis" in report[0].get_text()
     assert "p. 22" in report[0].get_text()

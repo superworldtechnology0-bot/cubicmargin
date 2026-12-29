@@ -1,6 +1,14 @@
 "use client";
 import { Loading } from "@/components/loading";
-import { useState } from "react";
+import {
+  Impacts,
+  Readiness,
+  RFIs,
+  flash,
+  Dry,
+  DryTable,
+} from "@/components/release";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -297,6 +305,56 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
 }
 function Shield({ p, act, jump }: Props) {
   const [filter, set] = useState("");
+  const [focus, choose] = useState(0);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.repeat ||
+        document.querySelector('[role="dialog"]') ||
+        (e.target instanceof Element &&
+          e.target.closest("input,textarea,select,[contenteditable=true]")) ||
+        document.querySelector("fieldset:disabled")
+      )
+        return;
+      const shown = p.risks.filter((r) => !filter || filter === r.category);
+      const item = shown[focus];
+      if (!item) return;
+      const k = e.key.toLowerCase();
+      if (k === "j" || k === "k") {
+        e.preventDefault();
+        const i = (focus + (k === "j" ? 1 : -1) + shown.length) % shown.length;
+        choose(i);
+        document
+          .getElementById("finding-" + i)
+          ?.scrollIntoView({ block: "center" });
+        return;
+      }
+      if (
+        k === "enter" &&
+        !(e.target instanceof Element && e.target.closest("button,a"))
+      ) {
+        e.preventDefault();
+        jump(item.citations[0]);
+        return;
+      }
+      if (
+        p.status !== "DELIVERED" &&
+        ((k === "a" && item.verified && item.state !== "approved") ||
+          (k === "d" && item.state !== "dismissed"))
+      ) {
+        e.preventDefault();
+        void act("risk", {
+          id: item.id,
+          decision: k === "a" ? "approved" : "dismissed",
+        });
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [focus, p, act, jump, filter]);
   const locked = p.status === "DELIVERED";
   return (
     <div className="stack">
@@ -305,7 +363,10 @@ function Shield({ p, act, jump }: Props) {
           aria-label="Risk category"
           className="w-auto!"
           value={filter}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => {
+            set(e.target.value);
+            choose(0);
+          }}
         >
           <option value="">All findings</option>
           {Array.from(new Set(p.risks.map((r) => r.category))).map((v) => (
@@ -313,6 +374,15 @@ function Shield({ p, act, jump }: Props) {
           ))}
         </select>
         {!locked && <RiskDialog p={p} act={act} />}
+      </div>
+      <div className="flex flex-wrap gap-2 text-xs items-center text-slate-600">
+        <kbd>J</kbd>
+        <kbd>K</kbd> navigate <kbd>Enter</kbd> source{" "}
+        {!locked && (
+          <>
+            <kbd>A</kbd> approve <kbd>D</kbd> dismiss
+          </>
+        )}
       </div>
       <div className="table-scroll">
         <table>
@@ -344,8 +414,16 @@ function Shield({ p, act, jump }: Props) {
       )}
       {p.risks
         .filter((r) => !filter || r.category === filter)
-        .map((r) => (
-          <div className="panel stack" key={r.id}>
+        .map((r, i) => (
+          <div
+            className={
+              "panel stack " + (focus === i ? "ring-2 ring-blue-500/30" : "")
+            }
+            key={r.id}
+            id={"finding-" + i}
+            onFocus={() => choose(i)}
+            onPointerDown={() => choose(i)}
+          >
             <Finding p={p} r={r} jump={jump} />
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => jump(r.citations[0])}>
@@ -485,6 +563,10 @@ function Compile({ p, act }: { p: Project; act: Action }) {
   const [id, set] = useState(p.template),
     [review, write] = useState("");
   const locked = p.status === "DELIVERED";
+  const dry = useQuery({
+    queryKey: ["dry", p.id, id, p.revision],
+    queryFn: () => api<Dry>("/projects/" + p.id + "/dry-run", { template: id }),
+  });
   const ok = p.risks.every(
     (r) => r.state === "dismissed" || (r.state === "approved" && r.verified),
   );
@@ -536,6 +618,26 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                 className="block w-full file:text-primary file:mr-2"
               />
             </label>
+            {!!p.impacts?.length && (
+              <label>
+                Measurement revision
+                <select
+                  name="revision_label"
+                  defaultValue={p.roll?.source || ""}
+                >
+                  <option value="">Rev 0 · Original set</option>
+                  {p.impacts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="muted">
+                  Import a complete revised export to compare with Rev 0.
+                  Replacing Rev 0 clears prior comparisons.
+                </span>
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <label>
                 Concrete waste %
@@ -623,6 +725,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         >
           Download project template
         </a>
+        <DryTable value={dry.data} error={dry.error} />
         {empty && (
           <label>
             No-findings review
@@ -638,6 +741,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         {!locked && (
           <Button
             disabled={
+              !dry.data?.safe ||
               !p.roll ||
               !p.marked ||
               p.roll.warnings.length > 0 ||
@@ -668,11 +772,20 @@ function Compile({ p, act }: { p: Project; act: Action }) {
     </div>
   );
 }
-function Sign({ p, act }: { p: Project; act: Action }) {
+function Sign({
+  p,
+  act,
+  checks,
+  mark,
+}: {
+  p: Project;
+  act: Action;
+  checks: boolean[];
+  mark: (v: boolean[]) => void;
+}) {
   const { data } = useData<Tools>("/tools"),
     { data: user } = useData<Person>("/me");
-  const [grid, set] = useState(p.grid || ""),
-    [checks, mark] = useState<boolean[]>(Array(8).fill(false));
+  const [grid, set] = useState(p.grid || "");
   const calibrated =
     p.sheets.some((s) => s.relevant) &&
     p.sheets.every(
@@ -689,10 +802,9 @@ function Sign({ p, act }: { p: Project; act: Action }) {
     p.marked &&
     p.export &&
     checks.every(Boolean) &&
+    user?.role === "QA_ENGINEER" &&
     (!p.direct ||
-      (user?.role === "QA_ENGINEER" &&
-        p.schedules.every((s) => s.verified) &&
-        !p.roll?.warnings.length)) &&
+      (p.schedules.every((s) => s.verified) && !p.roll?.warnings.length)) &&
     /^.+?=\s*\S/.test(grid);
   if (p.status === "DELIVERED")
     return (
@@ -762,6 +874,7 @@ function Sign({ p, act }: { p: Project; act: Action }) {
 }
 function Workspace({ p }: { p: Project }) {
   const [progress, report] = useState<Progress>(null);
+  const [checks, mark] = useState<boolean[]>(Array(8).fill(false));
   const [at, move] = useState<Position>({ file: p.docs[0].id, page: 1 }),
     [error, warn] = useState(""),
     [busy, wait] = useState(false),
@@ -772,6 +885,15 @@ function Workspace({ p }: { p: Project }) {
     move({ file: c.file, page: c.page });
     if (innerWidth < 1024) document.getElementById("viewer")?.scrollIntoView();
   }
+  useEffect(() => {
+    function select(e: Event) {
+      const { tab, source } = (e as CustomEvent).detail;
+      open(tab);
+      if (source) jump(source);
+    }
+    window.addEventListener("cm:jump", select);
+    return () => window.removeEventListener("cm:jump", select);
+  }, []);
   const act: Action = async (verb, b) => {
     wait(true);
     warn("");
@@ -787,7 +909,13 @@ function Workspace({ p }: { p: Project }) {
                 : f.name.toLowerCase().endsWith(".xfdf")
                   ? "BLUEBEAM_XFDF"
                   : "BLUEBEAM_CSV";
-            const confirmed = await upload(f, category, report, p.id);
+            const confirmed = await upload(
+              f,
+              category,
+              report,
+              p.id,
+              key === "export" ? String(b.get("revision_label") || "") : "",
+            );
             revision = confirmed.revision ?? revision;
           }
         }
@@ -804,11 +932,22 @@ function Workspace({ p }: { p: Project }) {
         b,
       );
       cache.setQueryData([path], updated);
+      mark(Array(8).fill(false));
+      flash(
+        verb === "compile"
+          ? "Deliverables compiled"
+          : verb === "deliver"
+            ? "Bid released"
+            : verb === "risk"
+              ? "Finding updated"
+              : "Changes saved",
+      );
       await cache.invalidateQueries({ queryKey: ["/projects"] });
       if (verb === "compile" || verb === "deliver") open("QA Sign-Off");
       return true;
     } catch (e) {
       warn(message(e));
+      flash(message(e), true);
       return false;
     } finally {
       wait(false);
@@ -830,6 +969,11 @@ function Workspace({ p }: { p: Project }) {
         </div>
         <Badge value={p.status} />
       </div>
+      <Readiness
+        p={p}
+        checks={p.status === "DELIVERED" ? 8 : checks.filter(Boolean).length}
+      />
+      <Impacts p={p} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <div id="viewer" className="min-w-0 lg:sticky lg:top-3">
           <Viewer p={p} at={at} jump={jump} />
@@ -882,6 +1026,7 @@ function Workspace({ p }: { p: Project }) {
               ))}
             </TabsContent>
             <TabsContent value="Margin Shield">
+              <RFIs p={p} />
               <Shield {...props} />
             </TabsContent>
             <TabsContent value="Schedules" className="stack">
@@ -914,7 +1059,7 @@ function Workspace({ p }: { p: Project }) {
               <Compile p={p} act={act} />
             </TabsContent>
             <TabsContent value="QA Sign-Off">
-              <Sign p={p} act={act} />
+              <Sign p={p} act={act} checks={checks} mark={mark} />
             </TabsContent>
           </fieldset>
         </Tabs>

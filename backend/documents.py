@@ -138,7 +138,7 @@ def analyze(data, doc, put, metrics=None):
                 metrics is not None and os.getenv("AI_PROVIDER", "offline") != "offline"
             )
 
-            def render(area, dpi=260, source=page):
+            def render(area, dpi=260, source=page, rect=rect):
                 clip = fitz.Rect(*area) & rect
                 if clip.is_empty or clip.width * clip.height > 1700000:
                     raise ValueError("Crop area exceeds review limits")

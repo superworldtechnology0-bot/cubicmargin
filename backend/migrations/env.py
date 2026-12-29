@@ -1,7 +1,10 @@
-import asyncio, os
+import asyncio
+import os
+
 from alembic import context
-from apps.engine.models import Base
+
 from apps.engine.config import postgres
+from apps.engine.models import Base
 
 db_url = os.environ.get("DATABASE_URL_UNPOOLED")
 if not db_url:

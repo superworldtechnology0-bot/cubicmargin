@@ -281,3 +281,132 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.panel,
+.paper,
+[role="dialog"],
+.table-scroll {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -12px rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.09);
+}
+header,
+.bench [data-slot="tabs-list"] {
+  background-color: rgb(255 255 255/0.85);
+  backdrop-filter: blur(22px);
+}
+.market section {
+  padding-block: clamp(4rem, 7vw, 8rem);
+}
+.hero h1 {
+  letter-spacing: -0.038em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+h1,
+h2,
+h3,
+code,
+.panel p,
+.panel a,
+.muted,
+.tag {
+  overflow-wrap: anywhere;
+}
+code,
+.mono,
+time,
+kbd,
+progress {
+  font-family: var(--jet), monospace;
+  font-variant-numeric: tabular-nums;
+}
+.panel > *,
+.stack > *,
+.panel,
+[role="tabpanel"],
+.side > input {
+  min-width: 0;
+}
+[data-slot="tabs-list"] {
+  position: relative;
+}
+[data-slot="tabs-list"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  left: 0;
+  background: #1d4ed8;
+  width: var(--active-w, 0);
+  transform: translateX(var(--active-x, 0));
+  border-radius: 4px;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.2s ease;
+  pointer-events: none;
+}
+[data-slot="tabs-trigger"]::after {
+  display: none;
+}
+button,
+a,
+.tag,
+.panel,
+.table-scroll,
+progress {
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+button:active:not(:disabled),
+a[data-slot="button"]:active {
+  transform: scale(0.985);
+}
+:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.5);
+  outline-offset: 3px;
+}
+kbd {
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid #cbd5e1;
+  background: white;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+@media (min-width: 768px) {
+  .panel {
+    padding: 24px;
+  }
+}
+@media (max-width: 640px) {
+  .hero h1 {
+    font-size: 8.56vw;
+  }
+  .panel [data-slot="button"] {
+    max-width: 100%;
+    white-space: normal;
+    min-height: 36px;
+    height: auto;
+    padding-block: 8px;
+  }
+  .bench .panel [data-slot="button"] {
+    height: auto;
+  }
+  .bench .side,
+  .panel .side {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

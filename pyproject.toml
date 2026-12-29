@@ -1,0 +1,9 @@
+[tool.ruff]
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","B023"]
+[tool.mypy]
+files = ["apps/engine", "backend", "api", "scripts", "tests"]
+explicit_package_bases = true
+ignore_missing_imports = true
+cache_dir = "/tmp/cm-mypy"

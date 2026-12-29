@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { lead } from "../apps/web/lib/lead.ts";
+import { readiness, timeLeft } from "../apps/web/lib/readiness.ts";
+const ready = {
+  sheets: 5,
+  calibrated: 5,
+  grounded: 12,
+  citations: 12,
+  measured: true,
+  critical: 0,
+  checks: 8,
+};
+test("Full ready bid", () => assert.equal(readiness(ready), 100));
+test("Missing measurement stays incomplete", () =>
+  assert.equal(readiness({ ...ready, measured: false }), 75));
+test("Critical quantity anomaly reduces readiness", () =>
+  assert.equal(readiness({ ...ready, critical: 1 }), 75));
+test("Partial checks count", () => assert.equal(readiness(ready, 4), 88));
+test("Incomplete citation review", () =>
+  assert.equal(readiness({ ...ready, grounded: 6 }), 88));
+const now = Date.parse("2026-10-01T00:00:00Z");
+test("Twelve-hour urgency boundary", () =>
+  assert.deepEqual(timeLeft("2026-10-01T07:00:00-05:00", now), {
+    urgent: true,
+    label: "12h 0m",
+  }));
+test("Past deadline", () =>
+  assert.equal(timeLeft("2026-09-30T13:00:00Z", now).label, "Past due"));
+test("Distant deadline", () =>
+  assert.equal(timeLeft("2026-10-03T01:30:00Z", now).label, "2d 1h"));
+const input = {
+  name: "Avery",
+  email: "a@example.test",
+  company: "General concrete",
+  bids: "1–4",
+  due: "2099-01-01",
+  software: "Revu",
+};
+test("Valid bid lead", () => assert.equal(lead.safeParse(input).success, true));
+for (const [field, val] of Object.entries({
+  email: "bad",
+  bids: "0",
+  due: "2000-01-01",
+  software: " ",
+}))
+  test("Reject invalid " + field, () =>
+    assert.equal(lead.safeParse({ ...input, [field]: val }).success, false),
+  );

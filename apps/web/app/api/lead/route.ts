@@ -17,6 +17,11 @@ export async function POST(req: Request) {
         body: JSON.stringify(parsed.data),
       },
     );
+    if (r.status === 429)
+      return Response.json(
+        { error: "Too many requests. Try again later." },
+        { status: 429 },
+      );
     if (r.ok) return Response.json({ ok: true });
   } catch {}
   return Response.json(

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { DryTable, Dry, flash } from "@/components/release";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, message, useData, Template, Tools } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Meter, upload, type Progress } from "@/components/upload";
@@ -11,6 +12,7 @@ export default function Templates() {
     { data: tools } = useData<Tools>("/tools"),
     { data: templates } = useData<Template[]>("/templates");
   const [progress, report] = useState<Progress>(null);
+  const [original, store] = useState<File>();
   const [handle, remember] = useState("");
   const [preview, set] = useState<Preview>(),
     [sheet, choose] = useState(""),
@@ -19,6 +21,27 @@ export default function Templates() {
     [active, select] = useState("SOG_CY"),
     [mapping, map] = useState<Record<string, string>>({}),
     [busy, wait] = useState(false);
+  const test = useQuery({
+    queryKey: [
+      "mapping",
+      handle,
+      original?.name,
+      original?.lastModified,
+      sheet,
+      mapping,
+    ],
+    enabled: !!preview && !!original && !!Object.keys(mapping).length,
+    queryFn: () => {
+      const f = new FormData();
+      if (original) f.set("file", original);
+      f.set("sheet", sheet);
+      f.set("mapping", JSON.stringify(mapping));
+      return api<Dry>(
+        "/templates/dry-run",
+        tools?.direct ? { file_id: handle, sheet, mapping } : f,
+      );
+    },
+  });
   return (
     <div className="wrap-app">
       <Link href="/workbench" className="link mb-4 text-sm">
@@ -43,6 +66,7 @@ export default function Templates() {
               tools?.direct ? { sheet, mapping, file_id: handle } : form,
             );
             notify("Template mapped and saved.");
+            flash("Template saved");
             await cache.invalidateQueries({ queryKey: ["/templates"] });
           } catch (ex) {
             warn(message(ex));
@@ -71,6 +95,7 @@ export default function Templates() {
               disabled={busy || !tools}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
+                store(file);
                 set(undefined);
                 warn("");
                 notify("");
@@ -159,7 +184,11 @@ export default function Templates() {
                   </button>
                 </div>
               ))}
-              <Button disabled={!Object.keys(mapping).length || busy}>
+              <Button
+                disabled={
+                  !Object.keys(mapping).length || busy || !test.data?.safe
+                }
+              >
                 Save template
               </Button>
             </>
@@ -168,50 +197,60 @@ export default function Templates() {
           {success && <p className="note">{success}</p>}
         </div>
         {preview ? (
-          <div className="table-scroll max-h-[72vh]">
-            <table className="mono text-xs">
-              <thead className="sticky top-0">
-                <tr>
-                  <th />{" "}
-                  {preview.sheets[sheet][0]?.map((_, i) => (
-                    <th key={i}>{String.fromCharCode(65 + i)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {preview.sheets[sheet].map((row, i) => (
-                  <tr key={i}>
-                    <th className="p-2">{i + 1}</th>
-                    {row.map((cell, j) => {
-                      const ref = String.fromCharCode(65 + j) + (i + 1);
-                      return (
-                        <td key={j} className="p-0! border">
-                          <button
-                            title={ref}
-                            aria-label={ref}
-                            type="button"
-                            disabled={cell.startsWith("=")}
-                            className={
-                              "text-left p-2 min-w-16 w-full min-h-9 whitespace-nowrap hover:bg-blue-50 disabled:bg-slate-100 disabled:text-slate-500 " +
-                              (Object.values(mapping).includes(ref)
-                                ? "bg-blue-100"
-                                : "")
-                            }
-                            onClick={() => map({ ...mapping, [active]: ref })}
-                          >
-                            {cell || " "}
-                          </button>
-                        </td>
-                      );
-                    })}
+          <div className="stack">
+            {Object.keys(mapping).length > 0 && (
+              <DryTable value={test.data} error={test.error} />
+            )}
+            <div className="table-scroll max-h-[72vh]">
+              <table className="mono text-xs">
+                <thead className="sticky top-0">
+                  <tr>
+                    <th />{" "}
+                    {preview.sheets[sheet][0]?.map((_, i) => (
+                      <th key={i}>{String.fromCharCode(65 + i)}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {preview.sheets[sheet].map((row, i) => (
+                    <tr key={i}>
+                      <th className="p-2">{i + 1}</th>
+                      {row.map((cell, j) => {
+                        const ref = String.fromCharCode(65 + j) + (i + 1);
+                        return (
+                          <td key={j} className="p-0! border">
+                            <button
+                              title={ref}
+                              aria-label={ref}
+                              type="button"
+                              disabled={cell.startsWith("=")}
+                              className={
+                                "text-left p-2 min-w-16 w-full min-h-9 whitespace-nowrap hover:bg-blue-50 disabled:bg-slate-100 disabled:text-slate-500 " +
+                                (Object.values(mapping).includes(ref)
+                                  ? "bg-blue-100"
+                                  : "")
+                              }
+                              onClick={() => map({ ...mapping, [active]: ref })}
+                            >
+                              {cell || " "}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
           <div className="panel">
             <h2>Mapped workbooks</h2>
+            {templates?.length === 0 && (
+              <p className="muted mt-3">
+                Choose a client workbook to map your first quantity.
+              </p>
+            )}
             {templates?.map((t) => (
               <div key={t.id} className="border-t mt-5 pt-4">
                 <p className="font-semibold">{t.name}</p>

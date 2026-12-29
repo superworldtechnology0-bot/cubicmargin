@@ -1,9 +1,11 @@
 """Browser acceptance test. Run against a disposable demo instance only."""
 
-import os, shutil
+import os
+import shutil
 from pathlib import Path
 from zipfile import ZipFile
-from playwright.sync_api import sync_playwright, expect
+
+from playwright.sync_api import expect, sync_playwright
 
 base = os.getenv("APP_URL", "http://localhost:3000")
 root = Path(".data/apex")
@@ -14,9 +16,26 @@ demo = os.getenv("CM_HOSTED_DEMO") == "1"
 with sync_playwright() as driver:
     b = driver.chromium.launch(executable_path=shutil.which("chromium"))
     t = b.new_page(viewport={"width": 1440, "height": 980})
-    t.set_default_timeout(20000)
+    t.set_default_timeout(45000)
     errors = []
     t.on("pageerror", lambda e: errors.append(str(e)))
+
+    t.on(
+        "console", lambda m: errors.append(m.text[:110]) if m.type == "error" else None
+    )
+
+    def layout(view, name):
+        for width in [375, 768, 1440]:
+            view.set_viewport_size({"width": width, "height": 950})
+            view.wait_for_timeout(380)
+            size = view.evaluate("document.documentElement.scrollWidth")
+            assert size == width, (name, width, size)
+            if os.getenv("CM_CAPTURE"):
+                view.screenshot(
+                    caret="initial",
+                    path=os.environ["CM_CAPTURE"] + name + str(width) + ".png",
+                )
+        print("Responsive widths passed", name)
 
     def page(path):
         t.goto(base + path, wait_until="networkidle", timeout=90000)
@@ -58,6 +77,7 @@ with sync_playwright() as driver:
         t.wait_for_timeout(180)
 
     page("/")
+    layout(t, "landing")
     tab("Client Excel Output")
     expect(t.get_by_text("785.50 CY", exact=True)).to_be_visible()
     tab("Bluebeam & QA")
@@ -82,9 +102,11 @@ with sync_playwright() as driver:
             else "Marketing and lead capture passed"
         )
     login("client")
+    expect(t.get_by_text("New Bid Package")).to_be_visible()
+    layout(t, "portal")
     t.get_by_text("New Bid Package").click()
     for key, v in [
-        ("title", "QA workflow test"),
+        ("title", "Apex Logistics Warehouse"),
         ("gc", "Summit"),
         ("location", "Dallas, TX"),
         ("due", "2099-01-01T09:00"),
@@ -112,12 +134,26 @@ with sync_playwright() as driver:
         t.wait_for_function(
             "document.querySelector('canvas').getBoundingClientRect().width < innerWidth / (innerWidth > 1024 ? 2 : 1)"
         )
-    tab("Margin Shield")
+    layout(t, "workbench")
+    t.keyboard.press("Control+k")
+    query = t.get_by_label("Search workbench")
+    query.fill("03 30 00")
+    expect(t.get_by_text("Citation", exact=True).first).to_be_visible()
+    query.press("Enter")
+    expect(t.get_by_text("Spec parameter matrix")).to_be_visible()
+    t.keyboard.press("j")
+    t.keyboard.press("k")
     t.get_by_role("button", name="Project Manual.pdf · 03 30 00").first.click()
     expect(t.get_by_text("p. 22 / 25", exact=True)).to_be_visible()
     print("PDF citation passed")
-    for i in range(4):
+    act("risk", lambda: t.keyboard.press("a"))
+    for i in range(1, 4):
         act("risk", lambda i=i: button("Approve").nth(i).click())
+    button("Generate Pre-Bid RFI Pack").click()
+    expect(t.get_by_label("GC email text")).to_have_value(
+        __import__("re").compile(".*RFI-001", __import__("re").S)
+    )
+    print("RFI email and keyboard triage passed")
     tab("Schedules")
     expect(t.get_by_text("2.07 CY", exact=False).first).to_be_visible()
     if auth:
@@ -140,6 +176,23 @@ with sync_playwright() as driver:
     if auth:
         t.locator("input[name=waste]").fill("0")
     act("upload", button("Upload & recalculate").click)
+    expect(t.get_by_text("SAFE INPUT CELL").first).to_be_visible()
+    t.locator("[name=revision_label]").select_option(index=1)
+    t.locator("input[name=export]").set_input_files(
+        {
+            "name": "Revised.csv",
+            "mimeType": "text/csv",
+            "buffer": (root / "Bluebeam.csv")
+            .read_bytes()
+            .replace(b"31962.6", b"34576.2")
+            .replace(b"1420", b"1562")
+            .replace(b"49700", b"53400"),
+        }
+    )
+    act("upload", button("Upload & recalculate").click)
+    for changed in ["+48.40 CY", "+142.00 SFCA", "+1.85 TONS"]:
+        expect(t.get_by_text(changed, exact=True)).to_be_visible()
+    print("Excel dry-run and Rev 0 delta passed")
     act("compile", button("Compile Deliverables").click)
     expect(t.get_by_text("8-point QA sign-off")).to_be_visible()
     t.get_by_label("Calibration reference grid").fill("S1.01 Grid A-B = 28'-0\"")
@@ -156,13 +209,42 @@ with sync_playwright() as driver:
     ).to_be_visible()
     login("client")
     page("/portal/projects/" + id)
+    expect(t.get_by_text("Download ZIP bundle")).to_be_visible()
+    layout(t, "delivery")
+    button("Generate Pre-Bid RFI Pack").click()
+    with t.expect_download() as pack:
+        t.get_by_text("Download RFI PDF").click()
+    assert pack.value.path().read_bytes().startswith(b"%PDF")
+    button("Create 7-Day Read-Only Share Link").click()
+    url = t.get_by_label("Executive share link").input_value()
+    external = b.new_page()
+    external.set_default_timeout(35000)
+    external.on("pageerror", lambda e: errors.append(str(e)))
+    external.on(
+        "console", lambda m: errors.append(m.text[:100]) if m.type == "error" else None
+    )
+    external.goto(url)
+    expect(external.get_by_text("QA sign-off certificate")).to_be_visible()
+    assert (
+        not external.locator("main")
+        .locator("form,button,input,select,textarea,[contenteditable]")
+        .count()
+    )
+    layout(external, "share")
+    external.close()
+    button("Revoke link").click()
+    expect(button("Revoke link")).to_have_count(0)
+    print("Executive view in a separate browser context passed")
     with t.expect_download() as download:
         t.get_by_text("Download ZIP bundle").click()
+    if os.getenv("CM_BUNDLE"):
+        download.value.save_as(os.environ["CM_BUNDLE"])
     with ZipFile(download.value.path()) as archive:
         assert set(archive.namelist()) == {
             "01 Marked Plans.pdf",
             "02 Client Bid.xlsx",
             "03 Margin Shield.pdf",
+            "04 Pre-Bid RFIs.pdf",
         }
         assert archive.testzip() is None
     assert not errors, errors

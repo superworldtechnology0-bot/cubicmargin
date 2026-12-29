@@ -59,6 +59,22 @@ export type Schedule = {
   crop: string;
 };
 export type Project = {
+  readiness?: {
+    sheets: number;
+    calibrated: number;
+    grounded: number;
+    citations: number;
+    critical: number;
+    checks: number;
+    measured: boolean;
+  };
+  impacts?: {
+    id: string;
+    name: string;
+    changes: { before: string; after: string; ref: string; page: number }[];
+    delta?: string[];
+  }[];
+  share_until?: string;
   id: string;
   title: string;
   org: string;
@@ -83,6 +99,7 @@ export type Project = {
   marked?: string;
   formula: boolean;
   roll?: {
+    source?: string;
     kpi: string[];
     warnings: string[];
     totals: Record<string, string>;
@@ -111,7 +128,7 @@ export const names = [
   "Delivered",
 ];
 export const temporary = process.env.NEXT_PUBLIC_CM_DEMO === "1";
-const endpoint = (path: string) =>
+export const endpoint = (path: string) =>
   temporary ? "/api/demo?route=" + encodeURIComponent(path) : "/service" + path;
 export const fileUrl = (id: string, key: string) =>
   endpoint("/projects/" + id + "/file/" + key);

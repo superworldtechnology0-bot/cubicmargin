@@ -3,6 +3,8 @@ node_modules/
 .vercel/
 .env*
 !.env.example
+!.env.production.example
+.mypy_cache/
 *.tsbuildinfo
 next-env.d.ts
 *.log

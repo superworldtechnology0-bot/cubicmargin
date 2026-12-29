@@ -128,6 +128,8 @@ class Project(Tenant):
     revision = col(sa.Integer, default=1)
     review_notes = col(default="")
     rollup_json = obj()
+    executive_access = obj()
+    quantity_history = obj()
     formula_verified = flag()
     progress = col(sa.Integer, default=0)
     error_message = optional()

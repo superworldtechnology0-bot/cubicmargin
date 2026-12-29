@@ -139,8 +139,8 @@ def waste_pct(shape):
     )
 
 
-def measure(shape, l, w, h, waste=None):
-    net, form = dimensions(shape, feet(l), feet(w), feet(h))
+def measure(shape, length_ft, w, h, waste=None):
+    net, form = dimensions(shape, feet(length_ft), feet(w), feet(h))
     return {
         "net": fmt(net),
         "gross": fmt(net * pct(waste if waste is not None else waste_pct(shape))),
@@ -158,12 +158,12 @@ def slab_edge(perimeter, thickness):
 
 
 def mat_grid(size, length, width, spacing, lap="12"):
-    l, w, step = map(feet, (length, width, spacing))
+    length_ft, w, step = map(feet, (length, width, spacing))
 
     def count(span):
         return (span / step).to_integral_value(rounding=ROUND_CEILING) + 1
 
-    return steel(size, count(w) * l + count(l) * w, lap)
+    return steel(size, count(w) * length_ft + count(length_ft) * w, lap)
 
 
 def longitudinal(size, length, bars, lap="12"):

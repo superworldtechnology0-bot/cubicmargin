@@ -82,8 +82,12 @@ def accounts():
     return dict(demo=False, organization=True, choices={})
 
 
+@routes.post("/auth/login")
 @routes.post("/login")
 async def login(b: Credentials, r: Response, req: Request):
+    await throttle(
+        "cm:login:edge:" + (req.client.host if req.client else "edge"), 120, 60
+    )
     await throttle(
         "cm:login:" + b.organization + ":" + b.account.strip().lower(), 10, 900
     )
@@ -96,7 +100,9 @@ async def login(b: Credentials, r: Response, req: Request):
     from asyncio import to_thread
 
     try:
-        valid = await to_thread(ph.verify, u.password_hash if u else dummy, b.password)
+        valid: bool = await to_thread(
+            ph.verify, u.password_hash if u else dummy, b.password
+        )
     except VerificationError:
         valid = False
     if not u or not valid:

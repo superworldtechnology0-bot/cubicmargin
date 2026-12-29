@@ -1,4 +1,5 @@
 "use client";
+import { Impacts, Readiness, RFIs, Share } from "@/components/release";
 import { Loading } from "@/components/loading";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -32,6 +33,7 @@ export default function Center() {
         </div>
         <Deadline p={p} />
       </div>
+      <Readiness p={p} /> <Impacts p={p} />
       <ol className="my-7 grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {steps.map((s, i) => (
           <li
@@ -106,6 +108,8 @@ export default function Center() {
               ))}
             </div>
           </div>
+          <RFIs p={p} />
+          <Share p={p} />
           <Log p={p} />
         </>
       )}

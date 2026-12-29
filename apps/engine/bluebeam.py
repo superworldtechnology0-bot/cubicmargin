@@ -78,7 +78,7 @@ def rollup(data, waste=None, lap="12", schedules=(), sheets=None):
             raise ImperialParseError("Metric units rejected. Use US imperial units.")
         flags = []
 
-        def flag(level, msg):
+        def flag(level, msg, flags=flags, i=i):
             flags.append(level + " · " + msg)
             warnings.append(f"{level} · Row {i} · {msg}")
 
@@ -94,7 +94,7 @@ def rollup(data, waste=None, lap="12", schedules=(), sheets=None):
         )
         values = {}
 
-        def require(u):
+        def require(u, unit=unit):
             if unit != u:
                 raise ValueError(f"Imperial {u} expected")
 

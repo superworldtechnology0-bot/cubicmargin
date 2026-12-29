@@ -9,6 +9,7 @@ from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import delete
 
+from backend import release as rel
 from backend.compiler import compile_excel, report
 from backend.documents import Risk, assess, verify
 
@@ -186,9 +187,22 @@ async def view(db, p, u, org):
         revision=p.revision,
         error=p.error_message,
     )
+    ss = await sheets(db, p)
+    rr = await risks(db, p)
+    d["readiness"] = rel.readiness(
+        [
+            dict(relevant=s.is_relevant_to_trade, calibrated=s.scale_verified_by_qa)
+            for s in ss
+        ],
+        rr,
+        p.rollup_json,
+        p.status == "DELIVERED",
+    )
+    d["share_until"] = p.executive_access.get("expires")
     if u.role == "CLIENT_USER" and p.status != "DELIVERED":
         return d
-    d["risks"] = await risks(db, p)
+    d["risks"] = rr
+    d["impacts"] = rel.impacts(dict(d, history=p.quantity_history))
     d["roll"] = p.rollup_json or None
     d["formula"] = p.formula_verified
     if p.status == "DELIVERED":
@@ -203,7 +217,6 @@ async def view(db, p, u, org):
         return d
     if p.status in ("INTAKE", "PROCESSING_AI"):
         return d
-    ss = await sheets(db, p)
     lookup = {s.id: s for s in ss}
     d.update(
         marked=bool(original(rows, "QA_MARKED_PDF")),
@@ -366,7 +379,8 @@ async def calculate(db, p, waste=None, lap="12"):
             anomaly_flags_json=line["flags"],
             **({field: value} if field else {}),
         )
-    p.rollup_json = dict(result, waste=waste or "", lap=lap)
+    p.quantity_history = rel.revisions(p.quantity_history, f.revision_label, result)
+    p.rollup_json = dict(result, waste=waste or "", lap=lap, source=f.revision_label)
 
 
 async def output(db, p, u, key, raw):
@@ -499,9 +513,9 @@ async def deliver(db, p, u, checks, grid, notes):
             measure(row["shape"], row["length"], row["width"], row["depth"])
     lines = await many(db, Line, project_id=p.id)
     if not lines or any(
-        l.anomaly_flags_json
-        or l.sheet_number not in {s.sheet_number.upper().strip() for s in ss}
-        for l in lines
+        line_item.anomaly_flags_json
+        or line_item.sheet_number not in {s.sheet_number.upper().strip() for s in ss}
+        for line_item in lines
     ):
         raise ValueError("Resolve takeoff anomalies and measured sheet references")
     content = await release_inputs(db, p)
@@ -524,9 +538,11 @@ async def deliver(db, p, u, checks, grid, notes):
         (OUTPUTS[k][1], original(rows, OUTPUTS[k][0])) for k in ("marked", "excel")
     ]
     entries.append((OUTPUTS["report"][1], final_report))
+    appendix = await asyncio.to_thread(rel.rfi_pdf, content)
+    entries.append((rel.RFI_FILE, appendix))
     await output(db, p, u, "bundle", entries)
-    for l in lines:
-        l.qa_verified = True
+    for line_item in lines:
+        line_item.qa_verified = True
     add(
         db,
         Signoff,
