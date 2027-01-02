@@ -17,47 +17,23 @@ import { readiness, timeLeft } from "@/lib/readiness";
 import { useEffect, useState } from "react";
 import { api, Project, message, endpoint, temporary } from "@/lib/api";
 import { Button } from "./ui/button";
-import { CheckCircle2, Copy, Download, FileText, Link2, X } from "lucide-react";
+import { Copy, Download, FileText, Link2 } from "lucide-react";
+import { toast } from "sonner";
+import { Toaster } from "./ui/sonner";
 import { useQuery } from "@tanstack/react-query";
 
 export function flash(text: string, error = false) {
-  window.dispatchEvent(
-    new CustomEvent("cm:toast", { detail: { text, error } }),
-  );
+  if (error) toast.error(text);
+  else toast.success(text);
 }
 export function Toast() {
-  const [toast, set] = useState<{ text: string; error: boolean }>();
-  useEffect(() => {
-    let id: number;
-    function show(e: Event) {
-      set((e as CustomEvent).detail);
-      clearTimeout(id);
-      id = window.setTimeout(() => set(undefined), 3800);
-    }
-    window.addEventListener("cm:toast", show);
-    return () => {
-      window.removeEventListener("cm:toast", show);
-      clearTimeout(id);
-    };
-  }, []);
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed bottom-6 right-4 z-[90] max-w-[90vw]"
-    >
-      {toast && (
-        <div
-          className={
-            "panel side py-3! text-sm " +
-            (toast.error ? "text-red-700" : "text-emerald-700")
-          }
-        >
-          {toast.error ? <X size={18} /> : <CheckCircle2 size={18} />}
-          {toast.text}
-        </div>
-      )}
-    </div>
+    <Toaster
+      theme="light"
+      position="top-right"
+      duration={3600}
+      toastOptions={{ className: "cm-notice" }}
+    />
   );
 }
 export async function copyText(value: string) {

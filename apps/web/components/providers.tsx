@@ -1,5 +1,6 @@
 "use client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "./ui/tooltip";
 import { Toast } from "./release";
 import { useState } from "react";
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      {children}
+      <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
       <Toast />
     </QueryClientProvider>
   );

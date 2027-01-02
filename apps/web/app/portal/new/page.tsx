@@ -1,4 +1,5 @@
 "use client";
+import { Progress as StageProgress } from "@/components/ui/progress";
 import { Label } from "@/components/ui/label";
 import { Choice, Option } from "@/components/choice";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,11 @@ export default function Intake() {
         <h1>New bid package</h1>
         <span className="over">Step 0{stage} / 02</span>
       </div>
+      <StageProgress
+        aria-label="Bid intake progress"
+        className="mb-6 h-1"
+        value={stage === 1 ? 50 : 100}
+      />
       {temporary && (
         <p className="note mb-5">
           Temporary demo · Use synthetic files only.{" "}

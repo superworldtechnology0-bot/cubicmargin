@@ -1,4 +1,5 @@
 "use client";
+import { Kbd } from "@/components/ui/kbd";
 import { Card } from "@/components/ui/card";
 import { Badge as StatusBadge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -413,11 +414,11 @@ function Shield({ p, act, jump }: Props) {
         {!locked && <RiskDialog p={p} act={act} />}
       </div>
       <div className="flex flex-wrap gap-2 text-xs items-center text-slate-600">
-        <kbd>J</kbd>
-        <kbd>K</kbd> navigate <kbd>Enter</kbd> source{" "}
+        <Kbd>J</Kbd>
+        <Kbd>K</Kbd> navigate <Kbd>Enter</Kbd> source{" "}
         {!locked && (
           <>
-            <kbd>A</kbd> approve <kbd>D</kbd> dismiss
+            <Kbd>A</Kbd> approve <Kbd>D</Kbd> dismiss
           </>
         )}
       </div>

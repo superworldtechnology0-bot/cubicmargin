@@ -20,6 +20,10 @@ with (
         r.raise_for_status()
         return r.json()
 
+    calc = client(
+        x, "tools/slab-change", {"area": "7840.80", "before": "6", "after": "8"}
+    )
+    assert calc["delta"] == "+48.40" and "cm_preview" not in x.cookies
     for c in x, y:
         print(client(c, "login", {"account": "client"}))
         assert len(c.get(route("/projects")).raise_for_status().json()) == 2

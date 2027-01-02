@@ -9,6 +9,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { SiteHero, Reveal, Structure } from "@/components/site-hero";
+import { SlabLab } from "@/components/slab-lab";
 import { LeadForm, Preview } from "@/components/marketing";
 import {
   Accordion,
@@ -35,6 +36,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import "./landing.css";
+import "./studio.css";
 const files = [
   [
     Layers,
@@ -61,17 +63,17 @@ const steps = [
   [
     FileSearch,
     "Index sheets & audit specs",
-    "AI drafts a sheet index and Margin Shield findings for review.",
+    "We index the sheets and check drawings against specifications and addenda.",
   ],
   [
     Ruler,
     "Measure in Bluebeam",
-    "Engineers calibrate plans and run deterministic imperial math.",
+    "Engineers check the grid scale and measure concrete, formwork, and rebar.",
   ],
   [
     Signature,
     "Sign off & deliver",
-    "A named engineer completes all eight checks before 48-hour delivery.",
+    "A named civil engineer verifies eight checks before releasing the bid package.",
   ],
 ] as const;
 const faq = [
@@ -214,26 +216,12 @@ function Artwork({ index }: { index: number }) {
 export default function Home() {
   return (
     <div className="landing">
+      <a href="#main" className="skip-tour">
+        Skip to the slab calculator
+      </a>
       <SiteHero />
-      <main>
-        <section className="frame story">
-          <Label>Why CubicMargin</Label>
-          <Reveal>
-            <h2>
-              A slab changes from <span>6″ to 8″</span> in a late addendum. Your
-              bid still says six.
-            </h2>
-            <p>
-              Data centers, warehouses and public infrastructure projects can
-              leave you 48–72 hours to review an 800-page spec book. We check
-              the drawings against the specs and addenda so you can resolve
-              costly gaps before bid day.
-            </p>
-            <a className="link" href="#shield">
-              See the change in a sample bid <ArrowRight size={17} />
-            </a>
-          </Reveal>
-        </section>
+      <main id="main">
+        <SlabLab />
         <div className="night">
           <section className="frame">
             <div className="center">
@@ -277,6 +265,34 @@ export default function Home() {
                 <ScanLine /> Inspect the sample
               </a>
             </Button>
+          </div>
+        </section>
+        <section
+          className="field-view"
+          aria-label="From drawings to the jobsite"
+        >
+          <Image
+            src="/drawing.webp"
+            width={1671}
+            height={940}
+            alt=""
+            unoptimized
+          />
+          <Image
+            className="built"
+            src="/site.webp"
+            width={1672}
+            height={940}
+            alt="Concrete structure under construction"
+            unoptimized
+          />
+          <div className="frame field-copy">
+            <h2>From plan to pour.</h2>
+            <p>
+              On a data center, warehouse, or public works bid, a single note in
+              an 800-page manual can change the scope. We check it against your
+              plans before the concrete crew mobilizes.
+            </p>
           </div>
         </section>
         <div className="cloud">
@@ -465,6 +481,7 @@ export default function Home() {
                 ["Pricing", "#pricing"],
                 ["FAQ", "#faq"],
                 ["Contact", "#request"],
+                ["Slab calculator", "/tools/slab-change"],
               ],
               [
                 ["Client Portal", "/login"],

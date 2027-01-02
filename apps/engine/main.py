@@ -38,6 +38,7 @@ from .models import (
     ident,
 )
 from .shadow import router as intake_routes
+from .slab_change import Change, compare
 from .worker import enqueue, start
 
 ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")
@@ -189,6 +190,12 @@ async def lead(body: Lead, req: Request):
         )
         await db.commit()
     return {"ok": True}
+
+
+@app.post("/tools/slab-change")
+async def compare_slab(b: Change, req: Request):
+    await throttle("cm:slab:" + (req.client.host if req.client else "edge"), 300, 60)
+    return compare(b)
 
 
 @app.get("/tools")

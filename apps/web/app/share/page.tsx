@@ -84,7 +84,7 @@ export default function Executive() {
         <>
           <div className="eyebrow">Division 03 · {d.location}</div>
           <h1>{d.title}</h1>
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-3 gap-4 cm-totals">
             {d.kpi.map((v, i) => (
               <section key={i} className="panel stack">
                 <span className="over">

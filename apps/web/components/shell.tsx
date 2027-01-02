@@ -1,4 +1,9 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
+import { Calculator, Search } from "lucide-react";
+import { Input } from "./ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge as StatusBadge } from "@/components/ui/badge";
 import {
@@ -89,9 +94,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {data.name}
               <div className="over">{data.role.replaceAll("_", " ")}</div>
             </div>
-            <span className="rounded-full bg-blue-50 text-primary p-2 font-semibold text-sm">
-              {data.name.split(" ").map((n) => n[0])}
-            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="icon" asChild>
+                  <Link
+                    href="/tools/slab-change"
+                    target="_blank"
+                    rel="noopener"
+                    aria-label="Open slab calculator in a new tab"
+                  >
+                    <Calculator />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Slab change calculator</TooltipContent>
+            </Tooltip>
+            <Avatar>
+              <AvatarFallback className="bg-blue-50 text-primary font-semibold">
+                {data.name
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((n) => n[0])}
+              </AvatarFallback>
+            </Avatar>
             <Button
               variant="ghost"
               size="icon"
@@ -167,11 +192,22 @@ export function Deadline({ p }: { p: Project }) {
 export function Dashboard({ qa = false }: { qa?: boolean }) {
   const { data, error } = useData<Project[]>("/projects", true),
     [filter, choose] = useState("all");
-  const rows = data?.filter((p) => filter === "all" || p.status === filter);
+  const [term, search] = useState("");
+  const activeCount = data?.filter((p) => p.status !== "DELIVERED").length ?? 0;
+  const [group, setGroup] = useState("any");
+  const rows = data?.filter(
+    (p) =>
+      (group === "any" || (p.status === "DELIVERED") === (group === "ready")) &&
+      (filter === "all" || p.status === filter) &&
+      [p.title, p.location, p.gc, p.engineer]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.trim().toLowerCase()),
+  );
   const route = qa ? "/workbench" : "/portal";
   return (
     <div className="wrap-app">
-      <div className="between mb-8">
+      <div className="between mb-8 board-heading">
         <div>
           <div className="eyebrow mb-2">
             {qa
@@ -181,11 +217,29 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
           <h1>{qa ? "QA work queue" : "Commercial bids"}</h1>
         </div>
         <div className="side flex-wrap">
+          <div className="relative max-sm:w-full">
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+              size={16}
+              aria-hidden
+            />
+            <Input
+              aria-label="Search bids"
+              type="search"
+              className="pl-9 w-56 max-sm:w-full"
+              placeholder="Project, location, or GC…"
+              value={term}
+              onChange={(e) => search(e.target.value)}
+            />
+          </div>
           <Choice
             aria-label="Filter by status"
             className="w-auto!"
             value={filter}
-            onValueChange={(value) => choose(value)}
+            onValueChange={(value) => {
+              choose(value);
+              setGroup("any");
+            }}
           >
             <Option value="all">All statuses</Option>
             {steps.map((s, i) => (
@@ -204,6 +258,34 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
           )}
         </div>
       </div>
+      {data && (
+        <div className="queue-filters">
+          <ToggleGroup
+            type="single"
+            value={group}
+            onValueChange={(v) => {
+              if (v) {
+                setGroup(v);
+                choose("all");
+              }
+            }}
+            aria-label="Bid groups"
+          >
+            <ToggleGroupItem value="any">
+              All bids <code>{data.length}</code>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="active">
+              Open <code>{activeCount}</code>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="ready">
+              Delivered <code>{data.length - activeCount}</code>
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <span className="muted hidden md:block" aria-live="polite">
+            {rows?.length} {rows?.length === 1 ? "bid" : "bids"} in view
+          </span>
+        </div>
+      )}
       {error ? (
         <p className="error">{error.message}</p>
       ) : !rows ? (
@@ -211,18 +293,22 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
       ) : !rows.length ? (
         <Card variant="panel" className="stack justify-items-start">
           <p>
-            No bids in this view.{" "}
-            {qa
+            {term ? "No matching bids." : "No bids in this view."}{" "}
+            {qa || term
               ? "Clear the filter or check back after intake."
               : "Start a new bid package to send your drawings for review."}
           </p>
-          {filter !== "all" && (
+          {(filter !== "all" || term || group !== "any") && (
             <Button
               variant="ghost"
               size="plain"
               type="button"
               className="link"
-              onClick={() => choose("all")}
+              onClick={() => {
+                choose("all");
+                setGroup("any");
+                search("");
+              }}
             >
               Show all bids
             </Button>

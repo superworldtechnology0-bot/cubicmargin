@@ -9,6 +9,8 @@ Use HTTPS at api.cubicmargin.com. The Next frontend proxies the same FastAPI pat
 | Method and path | Access | Request and response |
 |---|---|---|
 | POST /api/lead | Public, Next | Lead body below. Returns ok=true on queue acceptance, demo=true on hosted demo validation. 422 invalid form, 429 throttled, 503 unavailable |
+| GET /tools/slab-change | Public web page | Standalone calculator. The landing page embeds the same tool at /#lab |
+| POST /tools/slab-change | Public engine endpoint | Area and two depths as strings, optional waste. See [calculator contract](#slab-revision-calculator) |
 | POST /lead | Public | name, company, email, due (YYYY-MM-DD), bids and software strings. Returns ok=true. Enqueues operator and requester messages |
 | GET /health/live | Public | Returns ok=true if API responds |
 | GET /health/ready or /health | Public | Database, broker and bucket checks. Returns ok=true or 503 |
@@ -90,3 +92,32 @@ A contact includes name, role, company, email, project, local due time in ISO fo
 Invalid fields return 422. An invalid, expired or reused grant returns 404. Rate limits return 429. A pending NDA blocks downloads with 403 and processing actions with 409. Do not record bearer tokens in access logs.
 
 Proposal wording is generated only from approved and grounded conflicts, Division 01 traps and scope gaps. Editing resets review. The response includes numbered qualifications and source references. Both the one-page risk report and RFI attachment use the same generator. The optional benchmark runs locally using decimal subtraction and division. Zero baselines display N/A for relative change.
+
+## Slab revision calculator
+
+With the demo API running locally, submit a single constant-area revision.
+
+```bash
+curl -fsS http://127.0.0.1:8123/tools/slab-change \
+  -H 'Content-Type: application/json' \
+  -d '{"area":"7,840.80","before":"6","after":"8","waste":"0"}'
+```
+
+```json
+{
+  "original": "145.20",
+  "revised": "193.60",
+  "delta": "+48.40",
+  "gross": "+48.40",
+  "revised_gross": "193.60",
+  "before_inches": "6.00",
+  "after_inches": "8.00",
+  "warning": ""
+}
+```
+
+Use JSON strings and no extra fields. Area is positive SF with up to nine whole digits and four decimal places. Thousands separators must group three digits. Depths are positive inches without unit suffixes, up to 32 characters, including decimal or proper fractions such as `6 3/4`. Waste is a percentage from 0 to 100 inclusive, up to eight characters, default `"0"`. The UI offers 0 and 5 percent.
+
+All volumes are in CY. `delta` is the net change. `gross` is the change including waste. `revised_gross` is the full revised volume with waste. Each output rounds independently to two decimals. A depth outside 3½–18 inches returns a warning. Invalid dimensions, malformed groupings, unknown keys, or volumes below 0.005 CY return 422. The normalized service limits each observed client host to 300 calls per minute and returns 429 when exceeded. A shared proxy can aggregate callers.
+
+The browser uses `/service/tools/slab-change` or the temporary demo adapter. No auth, organization key, PDF or AI provider request is needed. The calculator writes no project data. See [the studio guide](STUDIO.md) for verification examples.

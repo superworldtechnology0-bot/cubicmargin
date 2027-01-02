@@ -6,6 +6,7 @@ export const more = [
 ];
 export const main = [
   ["How it works", "#how"],
+  ["Slab calculator", "#lab"],
   ["Pricing", "#pricing"],
   ["FAQ", "#faq"],
 ];

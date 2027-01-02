@@ -31,6 +31,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from apps.engine.bluebeam import rollup
 from apps.engine.imperial import UNITS, measure
+from apps.engine.slab_change import compare as compare_slab
 
 from . import release as rel
 from . import shadow
@@ -82,6 +83,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
+app.post("/tools/slab-change")(compare_slab)
 
 
 @app.exception_handler(ValueError)

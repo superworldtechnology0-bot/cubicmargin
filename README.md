@@ -13,6 +13,12 @@ Every delivery contains three core files and one RFI appendix in a single ZIP.
 
 The contractor supplies all pricing. [Download synthetic inputs](public/samples/Apex-Test-Bid.zip) and [inspect an example delivery](public/samples/Apex-Deliverables.zip). Use only synthetic documents in the public Vercel sandbox. Its data, share links and identities are temporary. Its form validates input without sending email.
 
+## Try the revision calculator
+
+[Explore the illustrated bid](https://cubicmargin.vercel.app/) or [open the free calculator](https://cubicmargin.vercel.app/tools/slab-change). Enter the affected square feet and two thicknesses in inches. The Apex example shows how a 6″ to 8″ revision over 7,840.80 SF adds 48.40 CY. Rotate the section, compare net and gross changes and copy or export the result. The tool requires no account. Use the verified delivery process for contractual bid quantities.
+
+Read the [studio guide](docs/STUDIO.md) for the story, design references, controls, asset workflow and proposed product experiments.
+
 ## Shadow audit
 
 [Open intake](http://localhost:3000/shadow-audit) to request a $0 audit of one upcoming US commercial concrete bid. The offer is for qualifying teams bidding at least five jobs a month. Lower-volume teams can still submit for review. The public [Apex ZIP](public/samples/Apex-Deliverables.zip) downloads immediately without contact information. The Vercel demo accepts at most 4 MB of synthetic documents and offers a temporary status view without email or processing.
@@ -90,7 +96,7 @@ docker compose exec -T postgres psql -U concrete -d cubicmargin < tests/database
 APP_URL=http://localhost:3000 .venv/bin/python tests/workflow.py
 ```
 
-For the lightweight seeded demo use fresh shells with the Compose services stopped. Run `npm run api` and `npm run dev` in separate terminals with the default demo configuration. Choose a fictional account at `/login`. With Playwright installed, run `.venv/bin/python tests/workflow.py` for the end-to-end bid and `.venv/bin/python tests/landing.py` for the public intake, navigation, and responsive layout checks. Set `CM_CAPTURE` to an output directory to keep screenshots. Avoid inherited production credentials in any local process.
+For the lightweight seeded demo use fresh shells with the Compose services stopped. Run `npm run api` and `npm run dev` in separate terminals with the default demo configuration. Choose a fictional account at `/login`. With Playwright installed, run `.venv/bin/python tests/studio.py` for the scroll narrative and calculator, `.venv/bin/python tests/workflow.py` for the end-to-end bid and `.venv/bin/python tests/landing.py` for the public intake, navigation, and responsive layout checks. Set `CM_CAPTURE` to an output directory to keep screenshots. Avoid inherited production credentials in any local process.
 
 ### Browser release checks
 

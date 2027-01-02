@@ -183,7 +183,7 @@ if enabled:
                 root_path="",
                 query_string=b"",
             )
-            if path in {"accounts", "logout"}:
+            if path in {"accounts", "logout", "tools/slab-change"}:
                 return await service(scope, receive, send)
             browser = req.cookies.get("cm_preview", "")
             owner = hashlib.sha256(browser.encode()).hexdigest() if browser else ""

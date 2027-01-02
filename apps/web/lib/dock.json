@@ -1,0 +1,18 @@
+{
+  "inputs": {
+    "area": "7,840.80",
+    "before": "6",
+    "after": "8",
+    "waste": "0"
+  },
+  "result": {
+    "original": "145.20",
+    "revised": "193.60",
+    "delta": "+48.40",
+    "gross": "+48.40",
+    "revised_gross": "193.60",
+    "before_inches": "6.00",
+    "after_inches": "8.00",
+    "warning": ""
+  }
+}

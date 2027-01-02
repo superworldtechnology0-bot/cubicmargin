@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { Card } from "@/components/ui/card";
 type Shape = "form" | "rows" | "summary" | "workbench";
 export function Loading({
@@ -18,7 +19,7 @@ export function Loading({
       <span className="sr-only">{label}</span>
       <div aria-hidden className="grid min-w-0 gap-4 motion-safe:animate-pulse">
         {!nested && (
-          <div className="h-9 w-2/3 max-w-96 rounded-md bg-slate-200 mb-2" />
+          <Skeleton className="h-9 w-2/3 max-w-96 rounded-md bg-slate-200 mb-2" />
         )}
         {kind === "summary" && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -53,11 +54,11 @@ export function Loading({
                 {kind !== "form" && (
                   <>
                     <div className="space-y-3">
-                      <div className="rounded bg-slate-100 w-5/6 h-5" />
-                      <div className="rounded bg-slate-100 w-3/5 h-3" />
+                      <Skeleton className="rounded bg-slate-100 w-5/6 h-5" />
+                      <Skeleton className="rounded bg-slate-100 w-3/5 h-3" />
                     </div>
-                    <div className="rounded bg-slate-100 h-4" />
-                    <div className="rounded bg-slate-100 h-6 w-3/4" />
+                    <Skeleton className="rounded bg-slate-100 h-4" />
+                    <Skeleton className="rounded bg-slate-100 h-6 w-3/4" />
                   </>
                 )}
               </div>

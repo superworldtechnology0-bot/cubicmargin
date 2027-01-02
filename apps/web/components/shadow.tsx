@@ -81,7 +81,7 @@ type Result = {
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto max-w-6xl px-5 md:px-9 pb-20">
+    <main className="audit-frame mx-auto max-w-6xl px-5 md:px-9 pb-20">
       <div className="between py-7 mb-8">
         <Logo />
         <Link href="/" className="link text-sm">
@@ -238,7 +238,7 @@ export function ShadowForm() {
   const [files, select] = useState<Record<string, File[]>>({});
   const [result, done] = useState<Result>();
   const [progress, report] = useState<Progress>(null);
-  const volume = useWatch({control, name:"bids"});
+  const volume = useWatch({ control, name: "bids" });
   if (result)
     return (
       <Frame>

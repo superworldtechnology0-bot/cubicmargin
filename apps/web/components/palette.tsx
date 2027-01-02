@@ -1,4 +1,5 @@
 "use client";
+import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -107,7 +108,7 @@ export function Palette() {
         aria-label="Open command palette"
       >
         <Search size={16} />
-        <kbd>⌘ K</kbd>
+        <Kbd>⌘ K</Kbd>
       </Button>
       <DialogContent>
         <DialogTitle>Jump to</DialogTitle>

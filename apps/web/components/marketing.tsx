@@ -131,7 +131,7 @@ export function Preview() {
           download
         >
           <Download size={16} />
-          Download sample bundle
+          Download Sample Bundle (.zip)
         </a>
       </div>
       <Tabs defaultValue="risk" className="gap-0">
