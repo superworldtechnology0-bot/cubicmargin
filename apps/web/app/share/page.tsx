@@ -1,4 +1,5 @@
 "use client";
+import { Benchmark } from "@/components/benchmark";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { ShieldCheck, LockKeyhole } from "lucide-react";
@@ -93,6 +94,12 @@ export default function Executive() {
               </section>
             ))}
           </div>
+          <Benchmark
+            verified={d.kpi}
+            changes={d.risks
+              .filter((r) => r.severity === "CRITICAL" || r.severity === "HIGH")
+              .map((r) => r.title)}
+          />
           <div className="panel stack">
             <div className="between">
               <h3 className="side text-emerald-700">

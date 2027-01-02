@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+
 import { Loading } from "@/components/loading";
 import { useState } from "react";
 import { ArrowRight, Building2, HardHat, ShieldCheck } from "lucide-react";
@@ -96,7 +98,7 @@ export default function Login() {
               {data.organization && (
                 <label>
                   Organization
-                  <input
+                  <Input
                     name="organization"
                     placeholder="Company workspace ID"
                     autoComplete="organization"
@@ -106,11 +108,11 @@ export default function Login() {
               )}
               <label>
                 {data.organization ? "Work email" : "Account"}
-                <input name="account" autoComplete="username" required />
+                <Input name="account" autoComplete="username" required />
               </label>
               <label>
                 Password
-                <input
+                <Input
                   type="password"
                   name="password"
                   autoComplete="current-password"

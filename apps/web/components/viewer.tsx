@@ -1,4 +1,6 @@
 "use client";
+import { Choice, Option } from "@/components/choice";
+
 import { useEffect, useRef, useState } from "react";
 import {
   Minus,
@@ -122,17 +124,17 @@ export function Viewer({
     <div className="bg-slate-100 min-w-0 rounded-xl border overflow-hidden">
       <div className="bg-white/80 backdrop-blur-xl border-b p-3 grid gap-2">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-          <select
+          <Choice
             aria-label="Source document"
             value={at.file}
-            onChange={(e) => jump({ file: e.target.value, page: 1 })}
+            onValueChange={(value) => jump({ file: value, page: 1 })}
           >
             {p.docs.map((d) => (
-              <option value={d.id} key={d.id}>
+              <Option value={d.id} key={d.id}>
                 {d.kind.toUpperCase()} · {d.name}
-              </option>
+              </Option>
             ))}
-          </select>
+          </Choice>
           <a
             href={url + "#page=" + at.page}
             target="_blank"

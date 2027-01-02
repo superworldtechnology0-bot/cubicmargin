@@ -1,4 +1,5 @@
 "use client";
+import { Benchmark } from "@/components/benchmark";
 import { Impacts, Readiness, RFIs, Share } from "@/components/release";
 import { Loading } from "@/components/loading";
 import { useParams } from "next/navigation";
@@ -88,6 +89,17 @@ export default function Center() {
           </div>
           <div className="mt-5">
             <Impacts p={p} />
+            <Benchmark
+              verified={p.roll!.kpi}
+              changes={p.risks
+                .filter(
+                  (r) =>
+                    r.verified &&
+                    r.state === "approved" &&
+                    ["CONFLICT", "ADDENDUM", "PARAMETER"].includes(r.category),
+                )
+                .map((r) => r.title)}
+            />
           </div>
           <div className="panel my-5">
             <div className="side text-emerald-700 text-sm font-semibold">

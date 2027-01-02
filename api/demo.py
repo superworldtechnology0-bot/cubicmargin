@@ -162,6 +162,7 @@ if enabled:
             path = req.query_params.get("route", "").lstrip("/")
             if path.split("/")[0] not in {
                 "share",
+                "shadow",
                 "accounts",
                 "login",
                 "logout",
@@ -229,12 +230,12 @@ if enabled:
                         },
                         503,
                     )(scope, receive, send)
-            if not manifest and path == "login":
+            if not manifest and path in {"login", "shadow/submit"}:
                 browser = token_hex(32)
                 owner = hashlib.sha256(browser.encode()).hexdigest()
                 secret = token_hex(32)
             elif not isinstance(manifest, dict):
-                if path == "share":
+                if path in {"share", "shadow/status"}:
                     return await JSONResponse(
                         {"detail": "Link expired or revoked"}, 404
                     )(scope, receive, send)
@@ -259,7 +260,7 @@ if enabled:
             async def collect(message):
                 if message["type"] == "http.response.start":
                     message["headers"].append((b"cache-control", b"private, no-store"))
-                    if path == "login" and message["status"] == 200:
+                    if path in {"login", "shadow/submit"} and message["status"] == 200:
                         message["headers"].append(
                             (
                                 b"set-cookie",
@@ -275,6 +276,12 @@ if enabled:
             else:
                 with tempfile.TemporaryDirectory() as scratch:
                     folder = Path(scratch)
+                    if not manifest:
+                        initial = await starter()
+                        manifest = {
+                            "archive": b64encode(initial).decode(),
+                            "version": 0,
+                        }
                     if not await asyncio.to_thread(restore, manifest, folder):
                         return await JSONResponse(
                             {
@@ -296,7 +303,7 @@ if enabled:
                         await db.dispose()
                     if (
                         req.method == "POST"
-                        and path != "share"
+                        and path not in {"share", "shadow/status"}
                         and path != "preview"
                         and not path.endswith("/dry-run")
                         and messages[0]["status"] < 300

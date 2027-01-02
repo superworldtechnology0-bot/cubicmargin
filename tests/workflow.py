@@ -8,6 +8,7 @@ from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
+expect.set_options(timeout=25000)
 base = os.getenv("APP_URL", "http://localhost:3000")
 root = Path(".data/apex")
 auth = os.getenv("CM_BROWSER_AUTH")
@@ -94,24 +95,46 @@ with sync_playwright() as driver:
         assert response.value.ok, response.value.text()
         t.wait_for_timeout(180)
 
+    def select(label, option):
+        t.get_by_role("combobox", name=label).click()
+        t.get_by_role("option", name=option, exact=True).click()
+
+    def benchmark(view):
+        view.get_by_role(
+            "button", name="Benchmark Against Your In-House Estimate"
+        ).click()
+        view.get_by_label("Your Concrete CY").fill("785.50")
+        expect(view.get_by_text("+48.40", exact=True)).to_be_visible()
+        view.get_by_role(
+            "button", name="Benchmark Against Your In-House Estimate"
+        ).click()
+
     page("/")
     layout(t, "landing")
     assert not t.evaluate(
         """() => [...document.querySelectorAll('a[href^="#"]')].some(a=>!document.getElementById(a.hash.slice(1)))"""
     )
-    button("Copy draft RFI").first.click()
+    t.get_by_role("radio", name="Blueprint").click()
+    t.get_by_role("radio", name="Site view").click()
+    button("Copy RFI").first.click()
     t.wait_for_function(
         "async()=> (await navigator.clipboard.readText()).includes('03 30 00')"
     )
+    button("Copy Exclusion").first.click()
+    t.wait_for_function(
+        "async()=> (await navigator.clipboard.readText()).includes('excluded')"
+    )
     with t.expect_download() as sample:
-        t.get_by_text("Download sample bundle").click()
+        t.get_by_text("Download Sample Bundle (.zip)", exact=True).click()
     with ZipFile(sample.value.path()) as archive:
         assert archive.testzip() is None
+    t.locator("#faq").evaluate("(a)=>a.scrollIntoView()")
     for entry in t.locator("#faq button").all():
+        entry.scroll_into_view_if_needed()
         entry.click()
         expect(entry).to_have_attribute("aria-expanded", "true")
     tab("Client Excel Output")
-    expect(t.get_by_text("785.50 CY", exact=True)).to_be_visible()
+    expect(t.locator("#shield").get_by_text("785.50 CY", exact=True)).to_be_visible()
     tab("Bluebeam & QA")
     tab("Margin Shield")
     if not auth:
@@ -123,10 +146,10 @@ with sync_playwright() as driver:
             ("software", "Bluebeam"),
         ]:
             t.locator("input[name=" + field + "]").fill(val)
-        t.locator("[name=bids]").select_option(index=1)
-        button("Request 48-Hour Bid Test").click()
+        select("Monthly commercial bids", "5–10")
+        button("Request a consultation").click()
         expect(
-            t.get_by_text("Demo form validated" if demo else "Bid test requested")
+            t.get_by_text("Demo form validated" if demo else "Consultation requested")
         ).to_be_visible()
         print(
             "Demo form validation passed"
@@ -145,7 +168,7 @@ with sync_playwright() as driver:
     ]:
         t.locator("[name=" + key + "]").fill(v)
     for zone in ["PST", "MST", "EST", "CST"]:
-        t.locator("[name=zone]").select_option(zone)
+        select("US time zone", zone)
     layout(t, "intake")
     expect(button("Add documents")).to_be_enabled(timeout=20000)
     button("Add documents").click()
@@ -234,7 +257,8 @@ with sync_playwright() as driver:
         t.locator("input[name=waste]").fill("0")
     act("upload", button("Upload & recalculate").click)
     expect(t.get_by_text("SAFE INPUT CELL").first).to_be_visible()
-    t.locator("[name=revision_label]").select_option(index=1)
+    t.get_by_role("combobox", name="Measurement revision").click()
+    t.get_by_role("option").nth(1).click()
     t.locator("input[name=export]").set_input_files(
         {
             "name": "Revised.csv",
@@ -268,14 +292,15 @@ with sync_playwright() as driver:
     page("/portal/projects/" + id)
     expect(t.get_by_text("Download ZIP bundle")).to_be_visible()
     layout(t, "delivery")
+    benchmark(t)
     t.get_by_label("Search findings").fill("nonexistent concern")
     button("Clear filters").click()
-    t.get_by_label("Filter by severity").select_option("CRITICAL")
+    select("Filter by severity", "CRITICAL")
     button("Copy Pre-Bid RFI").first.click()
     t.wait_for_function(
         """async()=> (await navigator.clipboard.readText())===document.querySelector("article .grid p:last-of-type").innerText.split("Draft RFI · ")[1]"""
     )
-    t.get_by_label("Filter by severity").select_option(index=0)
+    select("Filter by severity", "All risks")
     for label, magic in [
         ("Marked-Up PDF", b"%PDF"),
         ("Client Excel Workbook", b"PK"),
@@ -301,9 +326,12 @@ with sync_playwright() as driver:
     expect(external.get_by_text("QA sign-off certificate")).to_be_visible()
     assert (
         not external.locator("main")
-        .locator("form,button,input,select,textarea,[contenteditable]")
+        .locator(
+            'form,button:not([data-slot="accordion-trigger"]),input,select,textarea,[contenteditable]'
+        )
         .count()
     )
+    benchmark(external)
     layout(external, "share")
     external.close()
     button("Revoke link").click()

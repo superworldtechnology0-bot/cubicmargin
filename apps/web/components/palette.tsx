@@ -1,4 +1,7 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
 import { newestProject } from "@/lib/revision";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -91,7 +94,9 @@ export function Palette() {
   }
   return (
     <Dialog open={open} onOpenChange={set}>
-      <button
+      <Button
+        variant="ghost"
+        size="plain"
         className="side text-slate-600 text-xs"
         type="button"
         onClick={() => {
@@ -103,14 +108,14 @@ export function Palette() {
       >
         <Search size={16} />
         <kbd>⌘ K</kbd>
-      </button>
+      </Button>
       <DialogContent>
         <DialogTitle>Jump to</DialogTitle>
         <DialogDescription>
           Search projects and pages, or locate a sheet, citation or tab in this
           bid.
         </DialogDescription>
-        <input
+        <Input
           autoFocus
           placeholder="Search projects, sheets or CSI…"
           aria-label="Search workbench"
@@ -142,7 +147,9 @@ export function Palette() {
             <p className="muted">No results. Try another reference.</p>
           )}
           {items.map((x, i) => (
-            <button
+            <Button
+              variant="ghost"
+              size="plain"
               type="button"
               id={"jump-" + i}
               key={i}
@@ -158,7 +165,7 @@ export function Palette() {
               >
                 {x.title}
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       </DialogContent>

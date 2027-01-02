@@ -4,8 +4,10 @@
 
 - [ ] Identify the contractor, authorized estimator, commercial decision maker and GC. Confirm the job location, CSI Division 03 scope, bid timezone, RFI cutoff, quantity conventions and exclusions.
 - [ ] Execute the NDA. Agree approved processing regions, named reviewers, subprocessors, AI retention terms, storage duration, deletion procedure and incident contacts. Document permission for the review team to process the bid.
-- [ ] Confirm the agreed trial fee, payment process, turnaround start, source cutoff and escalation contact in writing. Keep billing with the commercial team.
+- [ ] Confirm eligibility for the $0 shadow audit, turnaround start, source cutoff and escalation contact in writing. Keep billing with the commercial team.
 - [ ] Complete [production readiness](DEPLOYMENT_RUNBOOK.md). Create separate estimator and QA identities inside the same new tenant. Confirm role access using a synthetic project and an independent organization before real intake. Never use the public demo for contractor work.
+
+For account-free submissions, use the [shadow audit clearance procedure](DEPLOYMENT_RUNBOOK.md#first-shadow-audit). Review source-backed exclusions and the local estimate comparison together before discussing the optional monthly retainer.
 
 ## Hour 0 to 4 · Workbook and intake
 

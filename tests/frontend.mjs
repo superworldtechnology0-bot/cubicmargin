@@ -65,3 +65,24 @@ test("A different project has an independent revision sequence", () => {
   const other = { id: "another-review", revision: 1 };
   assert.equal(newestProject(saved, other), other);
 });
+import { compareEstimate } from "../apps/web/lib/variance.ts";
+test("Compare the verified amount against the in-house baseline", () =>
+  assert.deepEqual(compareEstimate("833.90", "785.50"), {
+    delta: "+48.40",
+    percent: "+6.16%",
+  }));
+test("Decimal subtraction and rounding for small inputs", () =>
+  assert.deepEqual(compareEstimate("0.1", "0.3"), {
+    delta: "-0.20",
+    percent: "-66.67%",
+  }));
+test("A zero estimate has no relative percentage", () =>
+  assert.equal(compareEstimate("12", "0").percent, "N/A"));
+test("Blank entries stay local and empty", () =>
+  assert.equal(compareEstimate("12", " "), null));
+test("Non-quantities and signed values are refused", () =>
+  assert.ok(
+    ["1e4", "42m", "-4", "9,5", "0x4", "NaN"].every(
+      (v) => compareEstimate("3", v).error,
+    ),
+  ));

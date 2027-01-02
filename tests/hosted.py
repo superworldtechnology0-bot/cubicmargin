@@ -64,3 +64,32 @@ with (
     client(x, "/projects/apex/share/revoke", {})
     assert y.post(route("/share"), json={"token": token}).status_code == 404
     print("Anonymous executive view and revocation passed")
+
+    # Anonymous submission gets an isolated demo session without a portal login.
+    contact = {
+        "name": "Example",
+        "role": "Chief estimator",
+        "company": "Test",
+        "email": "user@example.test",
+        "bids": "5–10",
+        "project": "Warehouse",
+        "zone": "CST",
+        "due": "2099-01-01T09:00",
+        "nda": True,
+    }
+    receipt = (
+        y.post(
+            route("shadow/submit"),
+            data={"contact": json.dumps(contact)},
+            files={"DRAWINGS": files["drawings"], "SPEC_BOOK": files["specs"]},
+        )
+        .raise_for_status()
+        .json()
+    )
+    query = {"token": receipt["token"]}
+    assert client(y, "shadow/status", query)["id"] == receipt["id"]
+    assert y.get(route("projects")).status_code == 401
+    assert x.post(route("shadow/status"), json=query).status_code == 404
+    print("Anonymous shadow intake, tracking and isolation passed")
+    y.cookies.clear()
+    assert y.post(route("shadow/status"), json=query).status_code == 404

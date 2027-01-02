@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from celery import Celery
 
 from . import fixtures as fx
+from . import proposal
 from . import release as rel
 from .compiler import bundle, compile_excel, report, validate, verified, workbook
 from .documents import Risk, analyze, assess, extract
@@ -138,6 +139,7 @@ def invalidate(d):
 
 def parse_risk(r, pages):
     risk = Risk.model_validate(r).model_dump()
+    risk["qualification"] = proposal.custom(r.get("qualification", ""))
     if not risk["title"].strip() or not risk["rfi"].strip():
         raise ValueError("Enter a finding and draft RFI")
     return assess({**risk, "id": r.get("id") or uid(), "state": "pending"}, pages)

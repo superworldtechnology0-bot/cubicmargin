@@ -9,6 +9,7 @@ from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import delete
 
+from backend import proposal
 from backend import release as rel
 from backend.compiler import compile_excel, report
 from backend.documents import Risk, assess, verify
@@ -117,6 +118,7 @@ def shape(r):
         description=r.description,
         impact=r.cost_impact_note,
         rfi=r.suggested_rfi,
+        qualification=r.qualification,
         citations=r.citations,
         state=r.qa_status.lower(),
         verified=r.citation_verified,
@@ -179,6 +181,7 @@ async def summary(db, p, org):
 async def view(db, p, u, org):
     d = await summary(db, p, org)
     d["direct"] = True
+    d["awaiting_nda"] = bool(p.shadow_intake.get("awaiting_nda"))
     rows = await files(db, p)
     d.update(
         docs=docs(rows),
@@ -301,6 +304,7 @@ async def save_risk(db, p, b, pages, sources, user=None, old=None):
         title=r["title"],
         description=desc,
         cost_impact_note=impact,
+        qualification=proposal.custom(b.get("qualification", "")) if user else "",
         suggested_rfi=r["rfi"],
         source_doc_name=names[c["file"]],
         source_file_id=c["file"],
@@ -439,10 +443,22 @@ async def release_inputs(db, p):
     return dict(title=p.title, docs=docs(rows), risks=active)
 
 
-async def compile_bid(db, p, u, template, notes):
+async def accessible_template(db, template):
     t = await one(db, Template, id=template)
     if not t:
         raise HTTPException(404, "Template not found")
+    held = (
+        query(db, Project, client_template_id=t.id)
+        .where(Project.shadow_intake["awaiting_nda"].as_boolean().is_(True))
+        .limit(1)
+    )
+    if await db.scalar(held):
+        raise HTTPException(403, "Signed mutual NDA required")
+    return t
+
+
+async def compile_bid(db, p, u, template, notes):
+    t = await accessible_template(db, template)
     p.review_notes = notes
     content = await release_inputs(db, p)
     raw = await asyncio.to_thread(store.get, p.organization_id, t.r2_file_key)
@@ -557,11 +573,11 @@ async def deliver(db, p, u, checks, grid, notes):
     p.assigned_qa_user_id = u.id
     audit(db, p, u.id, "DELIVERED", checks=checks, grid=grid)
     owner = await one(db, User, id=p.owner_id, is_active=True)
-    if owner:
+    if owner or p.shadow_intake:
         cy, form, tons = p.rollup_json["kpi"]
         notify(
             db,
-            owner.email,
+            owner.email if owner else p.shadow_intake["email"],
             "Your concrete bid is ready",
             f"{p.title} · {cy} CY · {form} SFCA · {tons} TONS · {len(content['risks'])} findings. Signed by {u.full_name}.",
             f"/portal/projects/{p.id}",

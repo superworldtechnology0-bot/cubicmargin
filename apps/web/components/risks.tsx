@@ -1,4 +1,8 @@
 "use client";
+import { Choice, Option } from "@/components/choice";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
 import { useState } from "react";
 import { Project, Risk, Citation, fileUrl } from "@/lib/api";
 import { copyText } from "./release";
@@ -47,12 +51,14 @@ export function Finding({
         return (
           <div key={i} className="border-l-2 border-blue-200 pl-3 text-sm">
             {jump ? (
-              <button
+              <Button
+                variant="ghost"
+                size="plain"
                 className="link mono text-xs text-left break-all"
                 onClick={() => jump(c)}
               >
                 {label}
-              </button>
+              </Button>
             ) : (
               <a
                 className="link mono text-xs break-words"
@@ -74,14 +80,16 @@ export function Finding({
         {r.rfi}
       </p>
       {!jump && r.rfi && (
-        <button
+        <Button
+          variant="ghost"
+          size="plain"
           type="button"
           className="link w-fit text-sm gap-2"
           onClick={() => copyText(r.rfi)}
         >
           <Copy size={15} />
           Copy Pre-Bid RFI
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -115,23 +123,23 @@ export function Log({ p }: { p: Project }) {
       <div className="between my-6">
         <h2>Spec &amp; Addendum Risk Log</h2>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 w-full sm:w-96">
-          <input
+          <Input
             value={q}
             placeholder="Search findings…"
             type="search"
             aria-label="Search findings"
             onChange={(e) => set(e.target.value)}
           />
-          <select
+          <Choice
             aria-label="Filter by severity"
             value={severity}
-            onChange={(e) => change(e.target.value)}
+            onValueChange={(value) => change(value)}
           >
-            <option value="">All risks</option>
+            <Option value="">All risks</Option>
             {["CRITICAL", "HIGH", "MEDIUM", "INFO"].map((s) => (
-              <option key={s}>{s}</option>
+              <Option key={s}>{s}</Option>
             ))}
-          </select>
+          </Choice>
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -148,7 +156,9 @@ export function Log({ p }: { p: Project }) {
                 : "No open risks after engineering review."}
             </p>
             {(q || severity) && (
-              <button
+              <Button
+                variant="ghost"
+                size="plain"
                 className="link text-sm"
                 onClick={() => {
                   set("");
@@ -156,7 +166,7 @@ export function Log({ p }: { p: Project }) {
                 }}
               >
                 Clear filters
-              </button>
+              </Button>
             )}
           </div>
         )}

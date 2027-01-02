@@ -1,4 +1,8 @@
 "use client";
+import { Choice, Option } from "@/components/choice";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,7 +31,7 @@ function Drop({ name, title }: { name: string; title: string }) {
               ? "Drop PDFs or browse · 500 MB each"
               : "Drop PDFs or browse · 100 MB each"}
       </span>
-      <input
+      <Input
         aria-label={title}
         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         type="file"
@@ -105,52 +109,52 @@ export default function Intake() {
             {["title", "gc", "location"].map((key, i) => (
               <label key={key}>
                 {["Project title", "General contractor", "Project location"][i]}
-                <input required name={key} maxLength={125} />
+                <Input required name={key} maxLength={125} />
               </label>
             ))}
             <label>
               Trade
-              <input readOnly value="CSI Div 03 - Commercial Concrete" />
+              <Input readOnly value="CSI Div 03 - Commercial Concrete" />
             </label>
             <label>
               Bid due date & time
-              <input name="due" type="datetime-local" required />
+              <Input name="due" type="datetime-local" required />
             </label>
             <label>
               US time zone
-              <select name="zone" defaultValue="CST">
+              <Choice name="zone" defaultValue="CST">
                 {["EST", "CST", "MST", "PST"].map((v) => (
-                  <option key={v}>{v}</option>
+                  <Option key={v}>{v}</Option>
                 ))}
-              </select>
+              </Choice>
             </label>
             <label className="sm:col-span-2">
               Client Excel template
-              <select
+              <Choice
                 name="template"
                 required
                 disabled={isPending}
                 aria-busy={isPending}
               >
                 {!data?.length && (
-                  <option value="">
+                  <Option value="">
                     {isPending
                       ? "Loading Excel templates…"
                       : templateError
                         ? "Could not load templates"
                         : "Ask your engineer to map a template first"}
-                  </option>
+                  </Option>
                 )}
                 {data?.map((t) => (
-                  <option key={t.id} value={t.id}>
+                  <Option key={t.id} value={t.id}>
                     {t.name}
-                  </option>
+                  </Option>
                 ))}
-              </select>
+              </Choice>
             </label>
             <label className="sm:col-span-2">
               Scope notes & exclusions
-              <textarea name="notes" rows={3} maxLength={350} />
+              <Textarea name="notes" rows={3} maxLength={350} />
             </label>
           </div>
         </div>
@@ -176,13 +180,15 @@ export default function Intake() {
         {templateError && (
           <p role="alert" className="error">
             Unable to load your templates.{" "}
-            <button
+            <Button
+              variant="ghost"
+              size="plain"
               type="button"
               className="link"
               onClick={() => void refetch()}
             >
               Try again
-            </button>
+            </Button>
           </p>
         )}
         {issue && (

@@ -1,13 +1,47 @@
 "use client";
 import { api, temporary, endpoint } from "@/lib/api";
 
-type Grant = { file_id: string; url: string; headers: Record<string, string> };
+import { Progress as ProgressBar } from "./ui/progress";
+export type Grant = {
+  file_id: string;
+  url: string;
+  headers: Record<string, string>;
+};
 export type Progress = {
   name: string;
   percent: number;
   checking: boolean;
 } | null;
 type Report = (value: Progress) => void;
+export async function sendFile(
+  file: File,
+  grant: Omit<Grant, "file_id">,
+  report: Report,
+) {
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", grant.url);
+    for (const [k, v] of Object.entries(grant.headers))
+      xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (event) =>
+      report({
+        name: file.name,
+        percent: Math.min(100, Math.floor((100 * event.loaded) / file.size)),
+        checking: false,
+      });
+    xhr.timeout = 900000;
+    xhr.onerror =
+      xhr.ontimeout =
+      xhr.onabort =
+        () =>
+          reject(Error("Upload interrupted. Check your connection and retry."));
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(Error("Storage did not accept the file. Try a fresh upload."));
+    xhr.send(file);
+  });
+}
 export async function upload(
   file: File,
   category: string,
@@ -26,33 +60,7 @@ export async function upload(
       category,
       size: file.size,
     });
-    await new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", grant.url);
-      for (const [k, v] of Object.entries(grant.headers))
-        xhr.setRequestHeader(k, v);
-      xhr.upload.onprogress = (event) =>
-        report({
-          name: file.name,
-          percent: Math.min(100, Math.floor((100 * event.loaded) / file.size)),
-          checking: false,
-        });
-      xhr.timeout = 900000;
-      xhr.onerror =
-        xhr.ontimeout =
-        xhr.onabort =
-          () =>
-            reject(
-              Error("Upload interrupted. Check your connection and retry."),
-            );
-      xhr.onload = () =>
-        xhr.status >= 200 && xhr.status < 300
-          ? resolve()
-          : reject(
-              Error("Storage did not accept the file. Try a fresh upload."),
-            );
-      xhr.send(file);
-    });
+    await sendFile(file, grant, report);
     report({ name: file.name, percent: 100, checking: true });
     const confirmation = project
       ? await api<{ revision: number }>(
@@ -73,7 +81,7 @@ export function Meter({ value }: { value: Progress }) {
         <span className="break-all">{value.name}</span>
         <code>{value.checking ? "Verifying…" : value.percent + "%"}</code>
       </div>
-      <progress
+      <ProgressBar
         aria-label="Upload progress"
         className="w-full accent-blue-700 h-2"
         max={100}

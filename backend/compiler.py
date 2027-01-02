@@ -12,6 +12,7 @@ from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
+from .proposal import exclusions
 from .quantities import UNITS
 
 
@@ -191,6 +192,9 @@ def report(project, signer="DRAFT - NOT RELEASED"):
         lines.extend(("source", cite(x, project["docs"])) for x in r["citations"])
         lines.append(("rfi", "Draft RFI   /   " + r["rfi"]))
         lines.append(("blank", " "))
+    if notes := exclusions(project):
+        lines.append(("bold", "Bid Proposal Exclusions & Qualifications"))
+        lines.extend(("source", note) for note in notes)
     for size in [11, 10, 9, 8, 7]:
         rows = [
             (t, part)

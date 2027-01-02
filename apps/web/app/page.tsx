@@ -1,27 +1,32 @@
-import { links } from "@/lib/nav";
-import { Nav, LeadForm, Preview } from "@/components/marketing";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import Image from "next/image";
+import { SiteHero, Reveal, Structure } from "@/components/site-hero";
+import { LeadForm, Preview } from "@/components/marketing";
 import {
   Accordion,
-  AccordionContent,
   AccordionItem,
+  AccordionContent,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Logo } from "@/components/logo";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { BentoGrid, BentoGridItem } from "@/components/ui/bento-grid";
 import {
+  ArrowUpRight,
   ArrowRight,
+  ScanLine,
+  ShieldCheck,
   FileSpreadsheet,
   Layers,
-  ShieldCheck,
-  ScanEye,
-  Ruler,
-  Ban,
-  LockKeyhole,
-  FileCheck2,
   UploadCloud,
   FileSearch,
+  Ruler,
   Signature,
+  LockKeyhole,
 } from "lucide-react";
+import { Logo } from "@/components/logo";
+import "./landing.css";
 const files = [
   [
     Layers,
@@ -89,7 +94,7 @@ const comparison = [
     "Per project",
     "Software subscription",
     "Annual commitment",
-    "$250 test, then monthly",
+    "$0 audit, optional retainer",
   ],
   [
     "Spec & addendum auditing",
@@ -113,316 +118,363 @@ const comparison = [
     "8 checks, named engineer",
   ],
 ];
+
+const scope = [
+  ["Foundations & substructure", "Footings, walls, piers", "CY / LF"],
+  ["Slabs & flatwork", "Slabs on grade, dock thickening", "CY / SF"],
+  ["Formwork & vapor barriers", "Contact and coverage areas", "SFCA / SF"],
+  ["ASTM reinforcing steel", "#3–#11 bars and lap splices", "LBS / TONS"],
+];
+function Label({ children }: { children: string }) {
+  return (
+    <div className="kicker">
+      <i />
+      {children}
+    </div>
+  );
+}
+function Matrix({ head, rows }: { head: string[]; rows: string[][] }) {
+  return (
+    <div className="table-scroll">
+      <table className="mobile-grid">
+        <thead>
+          <tr>
+            {head.map((x) => (
+              <th key={x}>{x}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row[0]}>
+              {row.map((x, i) => (
+                <td data-label={head[i]} key={i}>
+                  {x}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function Artwork({ index }: { index: number }) {
+  if (index === 0)
+    return (
+      <div className="art model">
+        <Image
+          width={500}
+          height={415}
+          src="/structure.svg"
+          alt="Concrete frame detail"
+        />
+      </div>
+    );
+  if (index === 1)
+    return (
+      <div className="art cells">
+        <div>
+          {[
+            "C12  ·  Concrete",
+            "785.50 CY",
+            "C18  ·  Forms",
+            "1,420 SFCA",
+            "C24  ·  Rebar",
+            "24.85 TONS",
+          ].map((x) => (
+            <code key={x}>{x}</code>
+          ))}
+        </div>
+      </div>
+    );
+  return (
+    <div className="art log">
+      <div>
+        <span>
+          <ShieldCheck size={17} />
+          Margin Shield
+        </span>
+        <p>
+          <del>3,500 PSI</del> → 4,000 PSI
+        </p>
+        <small>S0.01 &nbsp;/&nbsp; 03 30 00 · p. 22</small>
+      </div>
+    </div>
+  );
+}
 export default function Home() {
   return (
-    <div className="market bg-white">
-      <Nav />
+    <div className="landing">
+      <SiteHero />
       <main>
-        <div className="hero">
-          <div className="wrap grid items-center relative lg:grid-cols-[54%_46%] pt-12 lg:py-[68px]">
-            <div className="z-10">
-              <div className="eyebrow flex items-center gap-3 text-[10px] sm:text-xs">
-                <span className="h-[2px] w-6 bg-primary" />
-                <span>
-                  <code>CSI DIVISION 03</code> <span className="mx-1">•</span>{" "}
-                  Commercial Concrete Pre-Construction
-                </span>
-              </div>
-              <h1>
-                Audited Concrete
+        <section className="frame story">
+          <Label>Why CubicMargin</Label>
+          <Reveal>
+            <h2>
+              A slab changes from <span>6″ to 8″</span> in a late addendum. Your
+              bid still says six.
+            </h2>
+            <p>
+              Data centers, warehouses and public infrastructure projects can
+              leave you 48–72 hours to review an 800-page spec book. We check
+              the drawings against the specs and addenda so you can resolve
+              costly gaps before bid day.
+            </p>
+            <a className="link" href="#shield">
+              See the change in a sample bid <ArrowRight size={17} />
+            </a>
+          </Reveal>
+        </section>
+        <div className="night">
+          <section className="frame">
+            <div className="center">
+              <Label>Margin Shield</Label>
+              <h2>
+                See what changed.
                 <br />
-                Takeoffs &amp; Spec Risk
-                <br />
-                Audits in <span className="text-primary">48 Hours.</span>
-              </h1>
-              <p>
-                Get marked-up plans for Bluebeam, verified quantities in your
-                Excel template, and a one-page risk log. A senior civil engineer
-                checks the drawings, specs, and addenda before signing off.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button
-                  asChild
-                  className="h-[52px] w-full sm:w-auto text-[15px] has-[>svg]:px-5"
-                >
-                  <a href="#request">
-                    Run a 48-Hour Live Bid Test
-                    <ArrowRight className="size-[18px]" />
-                  </a>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="h-[52px] w-full sm:w-auto border-slate-300 has-[>svg]:px-4"
-                >
-                  <a href="#shield">
-                    <ScanEye className="size-[18px] text-primary" />
-                    Inspect Sample Deliverable Bundle
-                  </a>
-                </Button>
-              </div>
+                Know where to look.
+              </h2>
             </div>
-            <div className="lg:absolute lg:w-[50%] lg:-right-[1.7%] max-lg:mx-auto max-lg:mt-7 max-lg:max-w-[550px]">
-              <img
-                alt="Structural axonometric drawing of a concrete frame with spread footings, columns, slabs and reinforcing bars"
-                width={670}
-                height={590}
-                src="/structure.svg"
-                className="w-full"
+            <Reveal className="preview">
+              <Preview />
+            </Reveal>
+          </section>
+        </div>
+        <section className="frame" id="deliverables">
+          <Label>Deliverables</Label>
+          <h2>
+            Three verified files.
+            <br />
+            <span>One bid package.</span>
+          </h2>
+          <BentoGrid className="md:auto-rows-auto gap-5">
+            {files.map(([Icon, title, copy], i) => (
+              <BentoGridItem
+                key={title}
+                className="document"
+                icon={<Icon className="text-primary" size={22} />}
+                title={<h3>{title}</h3>}
+                description={<p>{copy}</p>}
+                header={<Artwork index={i} />}
               />
-            </div>
-          </div>
-        </div>
-        <div className="border-y bg-white">
-          <div className="wrap grid grid-cols-2 py-6 gap-y-5 lg:grid-cols-4 lg:divide-x">
-            {(
-              [
-                [
-                  Ruler,
-                  <>
-                    100% Imperial Units{" "}
-                    <code className="text-xs">(CY / SFCA / LBS)</code>
-                  </>,
-                ],
-                [Ban, "Zero Fake Pricing"],
-                [FileCheck2, "Your Excel Formulas Intact"],
-                [LockKeyhole, "NDA & Zero-Data-Retention"],
-              ] as const
-            ).map(([Icon, t], i) => (
-              <div
-                key={i}
-                className="side px-2 lg:justify-center font-medium text-xs md:text-[15px]"
-              >
-                <Icon className="text-primary size-5" />
-                <span>{t}</span>
-              </div>
             ))}
-          </div>
-        </div>
-        <div className="bg-slate-50 border-b">
-          <div className="wrap py-12">
-            <div className="between mb-5">
-              <h2 className="!text-[28px] !m-0">Inspect a sample bid</h2>
-              <span className="over">
-                Dallas, TX &nbsp; / &nbsp; Division 03
-              </span>
-            </div>
-            <Preview />
-          </div>
-        </div>
-        <section className="wrap" id="deliverables">
-          <span className="eyebrow">Deliverables</span>
-          <h2>One bid. Three verified files.</h2>
-          <div className="grid gap-5 md:grid-cols-3">
-            {files.map(([I, t, p], i) => (
-              <article className="panel md:p-7" key={t}>
-                <div className="between text-primary">
-                  <I size={30} />
-                  <code>0{i + 1}</code>
-                </div>
-                <h3 className="mt-7 mb-3 text-xl">{t}</h3>
-                <p className="muted text-base">{p}</p>
-              </article>
-            ))}
+          </BentoGrid>
+          <div className="between mt-7 gap-5">
+            <p className="text-slate-600">
+              Plus a pre-bid RFI pack with proposal qualifications for your GC.
+            </p>
+            <Button variant="outline" asChild className="rounded-full">
+              <a href="#shield">
+                <ScanLine /> Inspect the sample
+              </a>
+            </Button>
           </div>
         </section>
-        <div className="bg-slate-50 border-y">
-          <section className="wrap" id="how">
-            <span className="eyebrow">How it works</span>
-            <h2>From plan set to signed bid package</h2>
-            <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
-              {steps.map(([I, t, p], i) => (
-                <article key={t} className="border-t border-blue-200 pt-6">
-                  <div className="side text-primary">
-                    <I />
-                    <code>0{i + 1}</code>
-                  </div>
-                  <h3 className="mt-5 mb-2">{t}</h3>
-                  <p className="muted">{p}</p>
-                </article>
-              ))}
+        <div className="cloud">
+          <section className="frame" id="how">
+            <div className="center">
+              <Label>How it works</Label>
+              <h2>
+                From plans to sign-off
+                <br />
+                in 48 hours.
+              </h2>
             </div>
-            <div id="scope" className="mt-16 table-scroll">
-              <table className="mobile-grid">
-                <thead>
-                  <tr>
-                    <th>CSI Division 03 scope</th>
-                    <th>Measurement basis</th>
-                    <th>Units</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    [
-                      "Foundations & substructure",
-                      "Footings, walls, piers",
-                      "CY / LF",
-                    ],
-                    [
-                      "Slabs & flatwork",
-                      "Slabs on grade, dock thickening",
-                      "CY / SF",
-                    ],
-                    [
-                      "Formwork & vapor barriers",
-                      "Contact and coverage areas",
-                      "SFCA / SF",
-                    ],
-                    [
-                      "ASTM reinforcing steel",
-                      "#3–#11 bars and lap splices",
-                      "LBS / TONS",
-                    ],
-                  ].map((r) => (
-                    <tr key={r[0]}>
-                      {r.map((c, i) => (
-                        <td data-label={["Scope", "Basis", "Units"][i]} key={c}>
-                          {c}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="timeline">
+              {steps.map(([Icon, title, copy], i) => (
+                <Reveal className="step" key={title}>
+                  <span className="number">0{i + 1}</span>
+                  <Card>
+                    <Icon className="text-primary" />
+                    <h3>{title}</h3>
+                    <p>{copy}</p>
+                  </Card>
+                  <div className="phase">
+                    {["Intake", "Audit", "Takeoff", "Delivery"][i]}
+                  </div>
+                </Reveal>
+              ))}
             </div>
           </section>
         </div>
-        <section className="wrap" id="compare">
-          <span className="eyebrow">Compare</span>
-          <h2>Compare your takeoff options</h2>
-          <div className="table-scroll">
-            <table className="min-w-[900px] mobile-grid comparison">
-              <thead>
-                <tr>
-                  {[
-                    "Approach",
-                    "Offshore shops",
-                    "Self-serve AI",
-                    "Annual AI + QA",
-                    "CubicMargin",
-                  ].map((t) => (
-                    <th className="last:bg-primary last:text-white" key={t}>
-                      {t}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.map((r) => (
-                  <tr key={r[0]}>
-                    {r.map((c, i) => (
-                      <td
-                        data-label={
-                          [
-                            "",
-                            "Offshore shops",
-                            "Self-serve AI",
-                            "Annual AI + QA",
-                            "CubicMargin",
-                          ][i]
-                        }
-                        className="font-sans! last:bg-blue-50 last:text-blue-800 last:font-semibold"
-                        key={c}
-                      >
-                        {c}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <section className="frame" id="scope">
+          <Label>Division 03</Label>
+          <div className="scope-layout">
+            <div>
+              <h2>What’s measured.</h2>
+              <Matrix head={["Scope", "Basis", "Units"]} rows={scope} />
+            </div>
+            <Structure />
           </div>
-          <p className="muted mt-4">
-            Illustrative comparison. Terms and review processes vary by provider
-            and plan.
-          </p>
+          <h3 className="mt-16">Built to grow with your pre-con team</h3>
+          <div className="growth">
+            {[
+              [
+                "Today",
+                "Audited Division 03 takeoffs and Margin Shield risk audits",
+              ],
+              ["Built in", "Pre-bid RFI packs and bid-day exclusions"],
+              [
+                "Expanding next",
+                "Submittal compliance and Division 31 sitework",
+              ],
+            ].map(([when, what], i) => (
+              <div key={when}>
+                <strong>{when}</strong>
+                <Badge
+                  variant="secondary"
+                  className={i < 2 ? "bg-blue-50 text-primary" : ""}
+                >
+                  {i < 2 ? "Active" : "Planned"}
+                </Badge>
+                <p>{what}</p>
+              </div>
+            ))}
+          </div>
         </section>
-        <div className="bg-slate-50 border-y">
-          <section className="wrap" id="pricing">
-            <div className="text-center">
-              <span className="eyebrow">Pricing</span>
-              <h2>Start with a live bid.</h2>
-            </div>
-            <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-              {["48-Hour Live Bid Test", "Dedicated Monthly Retainer"].map(
-                (t, i) => (
-                  <article className="panel p-8 last:border-blue-200" key={t}>
-                    <h3>{t}</h3>
-                    <div className="text-[30px] font-semibold my-5 tracking-tight">
-                      {i ? "$2,800 – $4,200 / mo" : "$250"}
-                    </div>
-                    <p className="muted mb-6 min-h-12">
-                      {i
-                        ? "Month-to-month, addendum updates included, zero annual lock-in."
-                        : "Credited 100% toward Month 1. Try all three deliverables on your next commercial bid."}
-                    </p>
-                    <Button asChild className="w-full">
-                      <a href="#request">
-                        {i ? "Discuss a retainer" : "Start 48-Hr Bid Test"}{" "}
-                        <ArrowRight />
-                      </a>
-                    </Button>
-                  </article>
-                ),
-              )}
-            </div>
-            <p className="muted text-center mt-7">
-              Built for US commercial concrete subcontractors bidding 5+
-              commercial jobs/month.
+        <div className="cloud">
+          <section id="compare" className="frame">
+            <Label>Compare</Label>
+            <h2>Who checks the details?</h2>
+            <Matrix
+              head={[
+                "Approach",
+                "Offshore shops",
+                "Self-serve AI",
+                "Annual AI + QA",
+                "CubicMargin",
+              ]}
+              rows={comparison}
+            />
+            <p className="muted mt-4">
+              Typical arrangements. Individual provider terms and review
+              practices vary.
             </p>
           </section>
         </div>
-        <section id="faq" className="wrap grid md:grid-cols-[2fr_3fr] gap-6">
+        <section id="pricing" className="frame">
+          <div className="center">
+            <Label>Pricing</Label>
+            <h2>Try us on a live bid.</h2>
+          </div>
+          <div className="prices">
+            {[
+              "48-Hour Live Bid Shadow Audit",
+              "Dedicated Pre-Con Retainer",
+            ].map((title, i) => (
+              <Card key={title}>
+                <h3>{title}</h3>
+                <div className="price">
+                  {i ? "$2,800–$4,200" : "$0"}{" "}
+                  <small>{i ? "/ month" : "/ one bid"}</small>
+                </div>
+                <p>
+                  {i
+                    ? "Get ongoing takeoffs mapped to your exact Excel template, including addendum updates. Month-to-month with no annual lock-in."
+                    : "For qualifying US commercial concrete subs bidding 5+ jobs a month. Compare our takeoff with your estimator’s on one upcoming bid. Keep the files either way."}
+                </p>
+                <Button
+                  asChild
+                  className="action mt-auto"
+                  variant={i ? "outline" : "default"}
+                >
+                  <Link href={i ? "#request" : "/shadow-audit"}>
+                    {i ? "Discuss a retainer" : "Start Free Shadow Audit"}{" "}
+                    <ArrowUpRight />
+                  </Link>
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </section>
+        <section className="frame split" id="faq">
           <div>
-            <span className="eyebrow">FAQ</span>
-            <h2>Estimator questions</h2>
+            <Label>FAQ</Label>
+            <h2>
+              Questions estimators
+              <br />
+              ask us first.
+            </h2>
+            <a href="#request" className="link">
+              Talk to our team <ArrowRight size={16} />
+            </a>
           </div>
           <Accordion type="single" collapsible>
-            {faq.map(([q, a]) => (
+            {[
+              ...faq,
+              [
+                "How does a shadow audit work?",
+                "Send one upcoming job. After confirming scope and the mutual NDA, we independently measure your package. Compare the results with your own estimate before deciding whether to continue.",
+              ],
+            ].map(([q, a]) => (
               <AccordionItem value={q} key={q}>
-                <AccordionTrigger className="text-base font-semibold">
-                  {q}
-                </AccordionTrigger>
-                <AccordionContent className="muted text-base">
-                  {a}
-                </AccordionContent>
+                <AccordionTrigger>{q}</AccordionTrigger>
+                <AccordionContent>{a}</AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
         </section>
-        <div className="bg-blue-50">
-          <section
-            id="request"
-            className="wrap grid gap-8 items-center lg:grid-cols-[2fr_3fr]"
-          >
+        <div className="cloud">
+          <section className="frame split" id="request">
             <div>
-              <span className="eyebrow">Live bid test</span>
-              <h2>Bring your next concrete bid.</h2>
+              <Label>Contact</Label>
+              <h2>Have a bid in mind?</h2>
               <p className="text-slate-600">
-                Tell us about your estimating workflow and the deadline you need
-                to meet.
+                Talk to an engineer about your next deadline or a dedicated
+                retainer.
               </p>
+              <Card className="trust">
+                <LockKeyhole size={21} />
+                <strong>Mutual NDA · No AI training</strong>
+                <p>
+                  Before review, we require a signed mutual NDA. Client plans
+                  stay in private, encrypted company storage and are never used
+                  to train AI models.
+                </p>
+              </Card>
             </div>
             <LeadForm />
           </section>
         </div>
       </main>
-      <footer className="wrap py-10 between">
-        <div>
-          <Logo />
-          <p className="muted mt-3">
-            US commercial concrete pre-construction
-            <br />
-            NDA available · Zero AI training on your data
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-4 text-sm">
-          <a href="#scope">Division 03 scope</a>
-          {links.map(([t, u]) => (
-            <a key={t} href={u}>
-              {t}
-            </a>
-          ))}
+      <footer className="night">
+        <div className="frame">
+          <div className="footer-links">
+            <div>
+              <Logo />
+              <p>Pre-construction for US commercial concrete subcontractors.</p>
+            </div>
+            {[
+              [
+                ["Services", "#deliverables"],
+                ["Sample bid", "#shield"],
+                ["Scope", "#scope"],
+                ["Compare", "#compare"],
+              ],
+              [
+                ["Process", "#how"],
+                ["Pricing", "#pricing"],
+                ["FAQ", "#faq"],
+                ["Contact", "#request"],
+              ],
+              [
+                ["Client Portal", "/login"],
+                ["Free shadow audit", "/shadow-audit"],
+              ],
+            ].map((col) => (
+              <div key={col[0][0]}>
+                {col.map(([name, url]) => (
+                  <Link href={url} key={name}>
+                    {name}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="wordmark" aria-hidden>
+            CubicMargin
+          </div>
         </div>
       </footer>
     </div>

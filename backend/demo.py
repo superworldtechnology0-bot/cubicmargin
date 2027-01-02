@@ -33,7 +33,8 @@ from apps.engine.bluebeam import rollup
 from apps.engine.imperial import UNITS, measure
 
 from . import release as rel
-from .compiler import preview
+from . import shadow
+from .compiler import preview, workbook
 from .service import (
     CHECKS,
     FILES,
@@ -623,3 +624,64 @@ async def read_share(b: dict, req: Request, db=Depends(database)):
     ):
         raise HTTPException(404, "Link expired or revoked")
     return rel.executive(r.data)
+
+
+@app.post("/shadow/submit")
+async def shadow_submit(req: Request, db=Depends(database)):
+    form = await req.form()
+    try:
+        info = shadow.Contact.model_validate_json(str(form.get("contact", "")))
+    except ValueError as exc:
+        raise ValueError(
+            "Check your contact details and confidentiality acknowledgment"
+        ) from exc
+    due = info.deadline()
+    files = [(category, f) for category in shadow.KINDS for f in form.getlist(category)]
+    shadow.validate_files([category for category, _ in files])
+    docs = []
+    template = None
+    total = 0
+    for category, f in files:
+        is_book = category == "CLIENT_TEMPLATE"
+        filename = str(getattr(f, "filename", ""))
+        if not filename.lower().endswith(".xlsx" if is_book else ".pdf"):
+            raise ValueError("Select the correct file type")
+        raw = await upload(f)
+        total += len(raw)
+        if total > 4 * 1024**2:
+            raise ValueError("Use synthetic files totaling up to 4 MB in the demo")
+        if is_book:
+            workbook(raw)
+            template = put(raw)
+        else:
+            pdf(raw)
+            docs.append(dict(kind=shadow.KINDS[category], name=filename, id=put(raw)))
+    org = "shadow-" + secrets.token_hex(16)
+    meta = dict(target=shadow.target(), zone=info.zone)
+    d = dict(
+        title=info.project,
+        docs=docs,
+        template=template,
+        zone=info.zone,
+        due=due.isoformat(),
+        status="INTAKE",
+        progress=0,
+        shadow=meta,
+    )
+    rec = record("shadow", org, d)
+    db.add(rec)
+    await db.commit()
+    token = signer(req).dumps(["status", org, rec.id], salt="cm-shadow")
+    return dict(token=token, **shadow.tracker(rec.id, "INTAKE", meta))
+
+
+@app.post("/shadow/status")
+async def shadow_status(req: Request, b: shadow.Token, db=Depends(database)):
+    try:
+        kind, org, pid = signer(req).loads(b.token, max_age=43200, salt="cm-shadow")
+    except (BadSignature, ValueError, TypeError):
+        raise HTTPException(404, "Tracking link expired") from None
+    rec = await db.get(Record, pid)
+    if kind != "status" or not rec or rec.kind != "shadow" or org != rec.org:
+        raise HTTPException(404, "Tracking link expired")
+    return shadow.tracker(rec.id, rec.data["status"], rec.data["shadow"])

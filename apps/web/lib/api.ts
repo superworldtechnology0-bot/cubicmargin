@@ -26,6 +26,7 @@ export type Risk = {
   title: string;
   category: string;
   rfi: string;
+  qualification?: string;
   severity: string;
   citations: Citation[];
   state: string;
@@ -75,6 +76,7 @@ export type Project = {
     changes: { before: string; after: string; ref: string; page: number }[];
     delta?: string[];
   }[];
+  awaiting_nda?: boolean;
   share_until?: string;
   id: string;
   title: string;

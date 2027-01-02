@@ -1,4 +1,6 @@
 "use client";
+import { Choice, Option } from "@/components/choice";
+
 import { flash } from "./release";
 import { timeLeft } from "@/lib/readiness";
 import { Palette } from "./palette";
@@ -167,19 +169,19 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
           <h1>{qa ? "QA work queue" : "Commercial bids"}</h1>
         </div>
         <div className="side flex-wrap">
-          <select
+          <Choice
             aria-label="Filter by status"
             className="w-auto!"
             value={filter}
-            onChange={(e) => choose(e.target.value)}
+            onValueChange={(value) => choose(value)}
           >
-            <option value="all">All statuses</option>
+            <Option value="all">All statuses</Option>
             {steps.map((s, i) => (
-              <option key={s} value={s}>
+              <Option key={s} value={s}>
                 {names[i]}
-              </option>
+              </Option>
             ))}
-          </select>
+          </Choice>
           {!qa && (
             <Button asChild>
               <Link href="/portal/new">
@@ -203,13 +205,15 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
               : "Start a new bid package to send your drawings for review."}
           </p>
           {filter !== "all" && (
-            <button
+            <Button
+              variant="ghost"
+              size="plain"
               type="button"
               className="link"
               onClick={() => choose("all")}
             >
               Show all bids
-            </button>
+            </Button>
           )}
         </div>
       ) : (

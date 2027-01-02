@@ -1,4 +1,9 @@
 "use client";
+import { Choice, Option } from "@/components/choice";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
 import { Loading } from "@/components/loading";
 import {
   Impacts,
@@ -62,9 +67,14 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
   return (
     <div className="panel stack gap-3">
       <div className="between">
-        <button onClick={() => jump(s)} className="link mono text-sm">
+        <Button
+          variant="ghost"
+          size="plain"
+          onClick={() => jump(s)}
+          className="link mono text-sm"
+        >
           {s.number} · p. {s.page}
-        </button>
+        </Button>
         <span className={"tag " + (s.type === "RASTER" ? "warn" : "")}>
           {s.type}
         </span>
@@ -91,7 +101,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
         {(["number", "title", "scale"] as const).map((k, n) => (
           <label key={k}>
             {["Sheet #", "Title", "Scale"][n]}
-            <input
+            <Input
               className={n === 1 ? "" : "mono"}
               value={edit[k]}
               onChange={(e) => set({ ...edit, [k]: e.target.value })}
@@ -102,7 +112,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
       {p.direct && (
         <label>
           Calibration note
-          <input
+          <Input
             value={edit.note || ""}
             disabled={locked}
             onChange={(e) => set({ ...edit, note: e.target.value })}
@@ -122,11 +132,12 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
       <div className="between">
         {(["relevant", "calibrated"] as const).map((k, n) => (
           <label key={k} className="side">
-            <input
-              type="checkbox"
+            <Checkbox
               disabled={locked}
               checked={edit[k]}
-              onChange={(e) => set({ ...edit, [k]: e.target.checked })}
+              onCheckedChange={(checked) =>
+                set({ ...edit, [k]: checked === true })
+              }
             />
             {n ? "Scale calibrated" : "In scope"}
           </label>
@@ -190,20 +201,20 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
         >
           <label>
             Finding
-            <textarea name="title" required rows={2} defaultValue={r?.title} />
+            <Textarea name="title" required rows={2} defaultValue={r?.title} />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label>
               Severity
-              <select name="severity" defaultValue={r?.severity}>
+              <Choice name="severity" defaultValue={r?.severity}>
                 {["CRITICAL", "HIGH", "MEDIUM", "INFO"].map((s) => (
-                  <option key={s}>{s}</option>
+                  <Option key={s}>{s}</Option>
                 ))}
-              </select>
+              </Choice>
             </label>
             <label>
               Category
-              <select name="category" defaultValue={r?.category || "PARAMETER"}>
+              <Choice name="category" defaultValue={r?.category || "PARAMETER"}>
                 {[
                   "PARAMETER",
                   "CONFLICT",
@@ -211,20 +222,20 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                   "ADDENDUM",
                   "EXCLUSION",
                 ].map((v) => (
-                  <option key={v}>{v}</option>
+                  <Option key={v}>{v}</Option>
                 ))}
-              </select>
+              </Choice>
             </label>
           </div>
           {p.direct && (
             <>
               <label>
                 Scope impact
-                <input name="impact" defaultValue={r?.impact} maxLength={500} />
+                <Input name="impact" defaultValue={r?.impact} maxLength={500} />
               </label>
               <label>
                 Requirement or revision
-                <textarea
+                <Textarea
                   name="description"
                   defaultValue={r?.description}
                   maxLength={800}
@@ -239,21 +250,21 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
               <div className="bg-slate-50 p-3 rounded-lg stack gap-2" key={i}>
                 <label>
                   Source PDF
-                  <select
+                  <Choice
                     value={c.file}
-                    onChange={(e) => update({ file: e.target.value })}
+                    onValueChange={(value) => update({ file: value })}
                   >
                     {p.docs.map((d) => (
-                      <option key={d.id} value={d.id}>
+                      <Option key={d.id} value={d.id}>
                         {d.name}
-                      </option>
+                      </Option>
                     ))}
-                  </select>
+                  </Choice>
                 </label>
                 <div className="grid grid-cols-[2fr_1fr] gap-3">
                   <label>
                     CSI or sheet #
-                    <input
+                    <Input
                       required
                       className="mono"
                       value={c.section}
@@ -262,7 +273,7 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                   </label>
                   <label>
                     Page
-                    <input
+                    <Input
                       type="number"
                       min={1}
                       value={c.page || ""}
@@ -273,20 +284,22 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                 </div>
                 <label>
                   Verbatim quote
-                  <textarea
+                  <Textarea
                     required
                     value={c.quote}
                     onChange={(e) => update({ quote: e.target.value })}
                   />
                 </label>
                 {sources.length > 1 && (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="plain"
                     className="link text-xs"
                     type="button"
                     onClick={() => change(sources.filter((_, j) => i !== j))}
                   >
                     Remove source
-                  </button>
+                  </Button>
                 )}
               </div>
             );
@@ -300,7 +313,16 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
           </Button>
           <label>
             Draft RFI
-            <textarea required name="rfi" defaultValue={r?.rfi} />
+            <Textarea required name="rfi" defaultValue={r?.rfi} />
+          </label>
+          <label>
+            Proposal qualification (optional)
+            <Textarea
+              name="qualification"
+              maxLength={420}
+              defaultValue={r?.qualification}
+              placeholder="Leave blank for standard wording. Applies to conflicts, Division 01 traps and scope gaps."
+            />
           </label>
           {issue && <p className="error">{issue}</p>}
           <Button>Save &amp; verify citations</Button>
@@ -321,7 +343,9 @@ function Shield({ p, act, jump }: Props) {
         e.repeat ||
         document.querySelector('[role="dialog"]') ||
         (e.target instanceof Element &&
-          e.target.closest("input,textarea,select,[contenteditable=true]")) ||
+          e.target.closest(
+            "input,textarea,select,[role=combobox],[role=option],[contenteditable=true]",
+          )) ||
         document.querySelector("fieldset:disabled")
       )
         return;
@@ -365,20 +389,20 @@ function Shield({ p, act, jump }: Props) {
   return (
     <div className="stack">
       <div className="between">
-        <select
+        <Choice
           aria-label="Risk category"
           className="w-auto!"
           value={filter}
-          onChange={(e) => {
-            set(e.target.value);
+          onValueChange={(value) => {
+            set(value);
             choose(0);
           }}
         >
-          <option value="">All findings</option>
+          <Option value="">All findings</Option>
           {Array.from(new Set(p.risks.map((r) => r.category))).map((v) => (
-            <option key={v}>{v}</option>
+            <Option key={v}>{v}</Option>
           ))}
-        </select>
+        </Choice>
         {!locked && <RiskDialog p={p} act={act} />}
       </div>
       <div className="flex flex-wrap gap-2 text-xs items-center text-slate-600">
@@ -403,12 +427,14 @@ function Shield({ p, act, jump }: Props) {
                   <p className="mt-1 font-medium break-words">{r.title}</p>
                 </td>
                 <td className="p-2!">
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="plain"
                     className="link mono text-xs"
                     onClick={() => jump(r.citations[0])}
                   >
                     {r.citations[0].section}
-                  </button>
+                  </Button>
                 </td>
                 <td className="p-2! text-xs!">{r.state}</td>
               </tr>
@@ -482,7 +508,13 @@ function ScheduleRow({
   return (
     <div className={"panel stack " + (s.crop ? "schedule-pair" : "")}>
       {s.crop && (
-        <button type="button" className="text-left" onClick={() => jump(s)}>
+        <Button
+          variant="ghost"
+          size="plain"
+          type="button"
+          className="text-left"
+          onClick={() => jump(s)}
+        >
           <span className="link mono text-xs mb-2">
             {s.mark} · p. {s.page}
           </span>
@@ -491,7 +523,7 @@ function ScheduleRow({
             alt="Structural schedule crop"
             src={fileUrl(p.id, s.crop)}
           />
-        </button>
+        </Button>
       )}
       <fieldset
         disabled={p.status === "DELIVERED"}
@@ -500,24 +532,24 @@ function ScheduleRow({
         {i === -1 && p.direct && (
           <label>
             Source sheet
-            <select
+            <Choice
               value={row.sheet_id || ""}
-              onChange={(e) => set({ ...row, sheet_id: e.target.value })}
+              onValueChange={(value) => set({ ...row, sheet_id: value })}
             >
-              <option value="">Select sheet</option>
+              <Option value="">Select sheet</Option>
               {p.sheets.map((x) => (
-                <option key={x.id} value={x.id}>
+                <Option key={x.id} value={x.id}>
                   {x.number}
-                </option>
+                </Option>
               ))}
-            </select>
+            </Choice>
           </label>
         )}
         <label>
           Shape
-          <select
+          <Choice
             value={row.shape}
-            onChange={(e) => set({ ...row, shape: e.target.value })}
+            onValueChange={(value) => set({ ...row, shape: value })}
           >
             {[
               "Spread footing",
@@ -530,14 +562,14 @@ function ScheduleRow({
               "Slab edge",
               "Slab",
             ].map((k) => (
-              <option key={k}>{k}</option>
+              <Option key={k}>{k}</Option>
             ))}
-          </select>
+          </Choice>
         </label>
         {(["mark", "length", "width", "depth", "rebar"] as const).map((k) => (
           <label key={k} className="capitalize">
             {k === "width" && row.shape === "Round pier" ? "Diameter" : k}
-            <input
+            <Input
               className="mono"
               value={row[k]}
               onChange={(e) => set({ ...row, [k]: e.target.value })}
@@ -619,7 +651,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
           <>
             <label>
               Markup export (.csv or .xfdf) {p.export && "· Loaded"}
-              <input
+              <Input
                 type="file"
                 name="export"
                 accept=".csv,.xfdf"
@@ -628,7 +660,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
             </label>
             <label>
               Marked-up PDF {p.marked && "· Loaded"}
-              <input
+              <Input
                 type="file"
                 name="marked"
                 accept=".pdf"
@@ -638,17 +670,17 @@ function Compile({ p, act }: { p: Project; act: Action }) {
             {!!p.impacts?.length && (
               <label>
                 Measurement revision
-                <select
+                <Choice
                   name="revision_label"
                   defaultValue={p.roll?.source || ""}
                 >
-                  <option value="">Rev 0 · Original set</option>
+                  <Option value="">Rev 0 · Original set</Option>
                   {p.impacts.map((a) => (
-                    <option key={a.id} value={a.id}>
+                    <Option key={a.id} value={a.id}>
                       {a.name}
-                    </option>
+                    </Option>
                   ))}
-                </select>
+                </Choice>
                 <span className="muted">
                   Import a complete revised export to compare with Rev 0.
                   Replacing Rev 0 clears prior comparisons.
@@ -658,7 +690,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
             <div className="grid grid-cols-2 gap-3">
               <label>
                 Concrete waste %
-                <input
+                <Input
                   type="number"
                   min={0}
                   max={100}
@@ -670,7 +702,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
               </label>
               <label>
                 Bar lap % (LF only)
-                <input
+                <Input
                   type="number"
                   min={0}
                   max={100}
@@ -721,19 +753,19 @@ function Compile({ p, act }: { p: Project; act: Action }) {
       <div className="panel stack">
         <label>
           Client Excel template
-          <select
+          <Choice
             value={id}
-            onChange={(e) => set(e.target.value)}
+            onValueChange={(value) => set(value)}
             disabled={locked}
           >
             {data
               ?.filter((t) => p.org === t.org)
               .map((t) => (
-                <option key={t.id} value={t.id}>
+                <Option key={t.id} value={t.id}>
                   {t.name}
-                </option>
+                </Option>
               ))}
-          </select>
+          </Choice>
         </label>
         <a
           className="link text-xs"
@@ -746,7 +778,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         {empty && (
           <label>
             No-findings review
-            <textarea value={review} onChange={(e) => write(e.target.value)} />
+            <Textarea value={review} onChange={(e) => write(e.target.value)} />
           </label>
         )}
         {!ok && (
@@ -853,7 +885,7 @@ function Sign({
       </p>
       <label>
         Calibration reference grid
-        <input
+        <Input
           placeholder={"S1.01 Grid A-B = 28'-0\""}
           className="mono"
           value={grid}
@@ -862,11 +894,10 @@ function Sign({
       </label>
       {data?.checks.map((v, i) => (
         <label key={v} className="side pb-3 border-b">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={checks[i]}
-            onChange={(e) =>
-              mark(checks.map((c, j) => (i === j ? e.target.checked : c)))
+            onCheckedChange={(checked) =>
+              mark(checks.map((c, j) => (i === j ? checked === true : c)))
             }
           />
           <code className="text-xs text-slate-500">0{i + 1}</code> {v}
@@ -1123,6 +1154,32 @@ export default function Page() {
   const { id } = useParams<{ id: string }>();
   const { data: p, error } = useData<Project>("/projects/" + id, true);
   const cache = useQueryClient();
+  if (p?.awaiting_nda)
+    return (
+      <div className="wrap-app panel stack">
+        <h1>{p.title}</h1>
+        <p>
+          Files are locked until both parties execute the mutual NDA and confirm
+          scope. Only attest after checking the signed agreement.
+        </p>
+        <Button
+          className="w-fit"
+          onClick={async () => {
+            try {
+              const next = await api<Project>(
+                "/projects/" + id + "/action/confirm-nda",
+                { revision: p.revision, signed: true },
+              );
+              cache.setQueryData(["/projects/" + id], next);
+            } catch (e) {
+              flash(message(e), true);
+            }
+          }}
+        >
+          Confirm signed NDA and start audit
+        </Button>
+      </div>
+    );
   if (p?.error && p.direct)
     return (
       <div className="wrap-app panel stack">

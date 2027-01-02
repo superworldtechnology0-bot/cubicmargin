@@ -70,6 +70,7 @@ Allow inbound 80 and 443 to Caddy and restrict SSH to operators. Keep DB and Red
 | VM connections | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `REDIS_URL` |
 | VM private R2 | `S3_ENDPOINT`, `S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION=auto` |
 | VM extraction | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `AI_INPUT_USD_PER_MILLION`, `AI_OUTPUT_USD_PER_MILLION`, `CM_ZDR_CONFIRMED=yes` after contractual review |
+| Optional shadow recipients | `FOUNDER_ALERT_EMAIL`, `QA_QUEUE_EMAIL`. Each defaults to `CM_NOTIFY`. Identical recipients are combined. |
 | VM mail | `RESEND_API_KEY`, `CM_FROM`, `CM_NOTIFY` |
 
 The isolated Vercel training adapter is disabled by the production settings. Keep all infrastructure credentials on the VM. Use the protected values in the host file, never in the browser bundle. System variables such as `VERCEL` come from the platform.
@@ -84,7 +85,7 @@ Start in the reviewed checkout on the VM. Use a protected deploy runner with acc
 git pull --ff-only origin main && docker compose -f docker-compose.prod.yml build engine worker scheduler migrate
 ```
 
-2. Apply Alembic using the unpooled URL, then verify revision 0004. Apply the post-migration role restrictions above on first launch.
+2. Apply Alembic using the unpooled URL, then verify revision 0005. Apply the post-migration role restrictions above on first launch.
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm migrate && docker compose -f docker-compose.prod.yml run --rm migrate alembic current
@@ -125,3 +126,13 @@ docker compose -f docker-compose.prod.yml exec engine python scripts/seed_produc
 - Alert on readiness failures, job failures, outbox attempts reaching eight, broker backlog, provider expenditure and storage growth. Check the worker before retrying a failed index. Keep exactly one scheduler.
 - Enable Neon point-in-time restore and encrypted independent dumps. Use a protected PGSERVICE configuration pointing directly to the database, then `pg_dump --dbname=service=cm_backup --format=custom --file=cm-backup.dump`. Back up R2 objects and a manifest with checksums to separate protected storage. Preserve Caddy volumes and the secret manager configuration. Test restores on an isolated database and bucket. Disable outbound email in the recovery environment before starting workers.
 - For rollback, stop intake and drain running work. Roll Vercel back to the previous verified deployment. Build the compatible engine revision in a separate checkout, point CM_ENGINE_ENV to the protected file and restart the stack. Preserve the additive migration unless a tested restore is necessary. When restoring, match object versions to the restored database and invalidate sessions before reopening. Check tenant access, release constraints, signed links and an actual workbook. Record recovery time and any missing work.
+
+## First shadow audit
+
+1. Use the company slug in the internal intake alert. Each submission gets a fresh tenant because a typed email or company name cannot establish identity. Confirm the real contact outside the app. Never merge accounts based on an intake form alone.
+2. Provision a named engineer in that exact slug using the company name, local zone and customer provisioning commands above. Provision the verified client separately. The internal placeholder owner is inactive. Never share a staff password with a client.
+3. Confirm scope, timing and the signed mutual NDA. Have the named reviewer open the project and select **Confirm signed NDA and start audit**. The initial 48-hour target is provisional until qualification. Neither the public tracker nor the submission itself runs extraction.
+4. If the client supplied a workbook, download it from Bluebeam & Excel after clearance. Save an approved mapping under Templates and select that mapping before compiling. Raw client templates have no default cell targets. With no client template the engine creates a quantity-only workbook.
+5. Verify the outbox, private tracking link and tenant isolation using synthetic files. Apply edge rate limits for public uploads. Expire abandoned R2 staging objects according to the retention agreement and reconcile orphaned sealed objects after failed confirmation.
+
+For local acceptance use a disposable normalized engine with Redis, MinIO, the new migration and a test-only `CM_NOTIFY`. Run `PYTHONPATH=. .venv/bin/python tests/shadow_system.py` with the same engine settings and `STACK_API` set to its loopback origin. This creates synthetic organizations and users.

@@ -1,98 +1,31 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import {
-  ArrowRight,
-  Menu,
-  X,
   ShieldCheck,
   FileSpreadsheet,
   Layers,
   CheckCircle2,
   Download,
   Building2,
+  Copy,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { Logo } from "./logo";
+import {
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectItem,
+  SelectValue,
+} from "./ui/select";
+import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 import { bids, lead, type Lead } from "@/lib/lead";
 import { temporary } from "@/lib/api";
-import { links } from "@/lib/nav";
-export function Nav() {
-  const [open, set] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        set(false);
-        document
-          .querySelector<HTMLButtonElement>('[aria-controls="navigation"]')
-          ?.focus();
-      }
-    };
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
-  }, [open]);
-  return (
-    <header className="sticky top-0 z-40 border-b bg-white">
-      <div className="wrap between h-[74px]">
-        <Logo />
-        <nav
-          id="navigation"
-          className={`${open ? "flex" : "hidden"} absolute top-full inset-x-0 p-6 bg-white shadow-md xl:shadow-none xl:p-0 xl:static flex-col xl:flex-row xl:flex gap-5 2xl:gap-7 text-[15px] font-medium`}
-        >
-          {links.map(([label, url]) => (
-            <a
-              key={url}
-              href={url}
-              onClick={() => set(false)}
-              className="hover:text-primary"
-            >
-              {label}
-            </a>
-          ))}
-          <Link href="/login" className="xl:hidden">
-            Client Portal
-          </Link>
-          <a
-            href="#request"
-            onClick={() => set(false)}
-            className="sm:hidden link"
-          >
-            Start 48-Hr Bid Test
-          </a>
-        </nav>
-        <div className="side">
-          <Link
-            href="/login"
-            className="hidden lg:block mr-3 text-[15px] font-semibold text-primary"
-          >
-            Client Portal
-          </Link>
-          <Button asChild className="hidden sm:inline-flex">
-            <a href="#request">
-              Start 48-Hr Bid Test <ArrowRight />
-            </a>
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="xl:hidden"
-            onClick={() => set(!open)}
-            aria-controls="navigation"
-            aria-label="Toggle navigation"
-            aria-expanded={open}
-          >
-            {open ? <X /> : <Menu />}
-          </Button>
-        </div>
-      </div>
-    </header>
-  );
-}
+import { flash } from "./release";
 const sample = [
   [
     "CRITICAL • CONFLICT",
@@ -114,34 +47,51 @@ const sample = [
   ],
 ];
 function DraftRfi({ index }: { index: number }) {
-  const [state, change] = useState("Copy draft RFI");
   const rfi = [
     "Please confirm whether the drawings or Section 03 30 00 governs slab strength and vapor barrier requirements.",
     "Please confirm the limits of the revised dock slab and any changes to reinforcing steel.",
     "Please confirm mockup acceptance criteria and the date liquidated damages begin.",
   ][index];
+  const exclusion = [
+    "Slab mix per S0.01 is 3,500 PSI. The 4,000 PSI upgrade in Section 03 30 00 p. 22 is excluded pending written clarification.",
+    "Dock thickening from 6 to 8 inches is limited to the area identified on S1.01 in Addendum 01, p. 1.",
+    "Finish mockup scope and liquidated damages under Section 01 10 00 p. 18 require written agreement before award.",
+  ][index];
+  const copy = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      flash(label + " copied");
+    } catch {
+      flash("Open the wording to copy the text manually.", true);
+    }
+  };
   return (
-    <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-      <details className="group">
-        <summary className="cursor-pointer text-slate-600 hover:text-primary">
-          Draft RFI
-        </summary>
-        <p className="mt-2">{rfi}</p>
-      </details>
-      <button
-        className="link mt-1"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(rfi);
-            change("Copied");
-            window.setTimeout(() => change("Copy draft RFI"), 2200);
-          } catch {
-            change("Open the draft and copy its text");
-          }
-        }}
+    <div className="flex flex-wrap mt-3 items-center gap-2">
+      <Button variant="outline" size="sm" onClick={() => copy(rfi, "RFI")}>
+        <Copy />
+        Copy RFI
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => copy(exclusion, "Exclusion")}
       >
-        {state}
-      </button>
+        <Copy />
+        Copy Exclusion
+      </Button>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="link" size="sm">
+            Read wording
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="bg-white rounded-xl text-sm space-y-2">
+          <b>Draft RFI</b>
+          <p>{rfi}</p>
+          <b>Proposal qualification</b>
+          <p>{exclusion}</p>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
@@ -196,6 +146,20 @@ export function Preview() {
           </TabsList>
         </div>
         <TabsContent value="risk">
+          <div className="diff-grid">
+            <div>
+              <small>Spec conflict</small>
+              <code>
+                <del>3,500 PSI</del> → <b>4,000 PSI</b>
+              </code>
+            </div>
+            <div>
+              <small>Rev 0 → Addendum 01</small>
+              <code>
+                <del>6″ slab</del> → <b>8″ slab</b> · +48.40 CY
+              </code>
+            </div>
+          </div>
           {sample.map(([tag, title, text, ref], i) => (
             <div
               key={tag}
@@ -312,6 +276,7 @@ export function LeadForm() {
   const [sent, set] = useState(false);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -320,7 +285,7 @@ export function LeadForm() {
     return (
       <div role="status" tabIndex={-1} id="lead-result" className="panel">
         <CheckCircle2 className="text-emerald-700 size-8 mb-4" />
-        <h3>{temporary ? "Demo form validated" : "Bid test requested"}</h3>
+        <h3>{temporary ? "Demo form validated" : "Consultation requested"}</h3>
         <p className="muted mt-2">
           {temporary
             ? "No request was sent or saved. Use the client portal to try the sample bid."
@@ -371,14 +336,31 @@ export function LeadForm() {
               ][i]
             }
             {k === "bids" ? (
-              <select {...register(k)} defaultValue="">
-                <option disabled value="">
-                  Select volume
-                </option>
-                {bids.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
+              <Controller
+                control={control}
+                name="bids"
+                render={({ field }) => (
+                  <Select
+                    name="bids"
+                    value={field.value ?? ""}
+                    onValueChange={field.onChange}
+                  >
+                    <SelectTrigger
+                      className="w-full h-11! mt-1"
+                      aria-label="Monthly commercial bids"
+                    >
+                      <SelectValue placeholder="Select volume" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {bids.map((v) => (
+                        <SelectItem value={v} key={v}>
+                          {v}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             ) : (
               <Input
                 type={k === "due" ? "date" : k === "email" ? "email" : "text"}
@@ -396,7 +378,7 @@ export function LeadForm() {
         <p className="error col-span-full">{errors.root.message}</p>
       )}
       <Button disabled={isSubmitting} className="col-span-full h-12">
-        {isSubmitting ? "Sending…" : "Request 48-Hour Bid Test"} <ArrowRight />
+        {isSubmitting ? "Sending…" : "Request a consultation"} <ArrowRight />
       </Button>
     </form>
   );

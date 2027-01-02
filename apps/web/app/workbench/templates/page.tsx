@@ -1,4 +1,7 @@
 "use client";
+import { Choice, Option } from "@/components/choice";
+import { Input } from "@/components/ui/input";
+
 import { useState } from "react";
 import { DryTable, Dry, flash } from "@/components/release";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -83,15 +86,15 @@ export default function Templates() {
         <div className="panel stack">
           <label>
             Client organization
-            <select name="org" required>
+            <Choice name="org" required>
               {tools?.clients.map((c) => (
-                <option key={c}>{c}</option>
+                <Option key={c}>{c}</Option>
               ))}
-            </select>
+            </Choice>
           </label>
           <label>
             Excel workbook (.xlsx)
-            <input
+            <Input
               type="file"
               name="file"
               accept=".xlsx"
@@ -134,34 +137,34 @@ export default function Templates() {
             <>
               <label>
                 Worksheet
-                <select
+                <Choice
                   name="sheet"
                   value={sheet}
-                  onChange={(e) => {
-                    choose(e.target.value);
+                  onValueChange={(value) => {
+                    choose(value);
                     map({});
                   }}
                 >
                   {Object.keys(preview.sheets).map((k) => (
-                    <option key={k}>{k}</option>
+                    <Option key={k}>{k}</Option>
                   ))}
-                </select>
+                </Choice>
               </label>
               <label>
                 Quantity key
-                <select
+                <Choice
                   value={active}
                   className="mono"
-                  onChange={(e) => select(e.target.value)}
+                  onValueChange={(value) => select(value)}
                 >
                   {preview.keys.map((k) => (
-                    <option key={k}>{k}</option>
+                    <Option key={k}>{k}</Option>
                   ))}
-                </select>
+                </Choice>
               </label>
               <label>
                 Target cell
-                <input
+                <Input
                   className="mono"
                   placeholder="C12"
                   value={mapping[active] || ""}
@@ -175,7 +178,9 @@ export default function Templates() {
                   <code className="text-xs">
                     {k} → {v}
                   </code>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="plain"
                     type="button"
                     className="link text-sm"
                     onClick={() =>
@@ -187,7 +192,7 @@ export default function Templates() {
                     }
                   >
                     Remove
-                  </button>
+                  </Button>
                 </div>
               ))}
               <Button
@@ -233,7 +238,9 @@ export default function Templates() {
                         const ref = String.fromCharCode(65 + j) + (i + 1);
                         return (
                           <td key={j} className="p-0! border">
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="plain"
                               title={ref}
                               aria-label={ref}
                               type="button"
@@ -247,7 +254,7 @@ export default function Templates() {
                               onClick={() => map({ ...mapping, [active]: ref })}
                             >
                               {cell || " "}
-                            </button>
+                            </Button>
                           </td>
                         );
                       })}

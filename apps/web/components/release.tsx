@@ -1,4 +1,7 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
 import { readiness, timeLeft } from "@/lib/readiness";
 import { useEffect, useState } from "react";
 import { api, Project, message, endpoint, temporary } from "@/lib/api";
@@ -184,7 +187,12 @@ export function Impacts({ p }: { p: Project }) {
     </div>
   );
 }
-type Pack = { rows: string[][]; columns: string[]; email: string };
+type Pack = {
+  exclusions: string[];
+  rows: string[][];
+  columns: string[];
+  email: string;
+};
 export function RFIs({ p }: { p: Project }) {
   const [opened, set] = useState(false);
   const path = "/projects/" + p.id + "/rfi";
@@ -225,12 +233,28 @@ export function RFIs({ p }: { p: Project }) {
                 </a>
               </Button>
             </div>
-            <textarea
+            <Textarea
               className="text-sm min-h-52"
               readOnly
               aria-label="GC email text"
               value={query.data.email}
             />
+            {!!query.data.exclusions.length && (
+              <section className="space-y-3 text-sm">
+                <h3>Bid Proposal Exclusions &amp; Qualifications</h3>
+                {query.data.exclusions.map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => copyText(query.data.exclusions.join("\n\n"))}
+                >
+                  <Copy />
+                  Copy for Proposal Letter
+                </Button>
+              </section>
+            )}
           </>
         ) : query.error ? (
           <p className="error">{query.error.message}</p>
@@ -284,7 +308,7 @@ export function Share({ p }: { p: Project }) {
       )}
       {url && (
         <div className="side">
-          <input
+          <Input
             aria-label="Executive share link"
             readOnly
             value={url}

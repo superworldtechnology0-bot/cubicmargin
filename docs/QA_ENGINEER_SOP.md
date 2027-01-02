@@ -55,3 +55,7 @@ Only the named QA engineer may release the bid. Confirm all eight items.
 - [ ] Exclusions and RFIs have been reviewed.
 
 Enter a reference such as `S1.01 Grid A-B = 28'-0"`. Sign under your own account. Verify the portal ZIP, signed report and notification. A released bid is sealed. For a late revision create a clearly labeled replacement package and tell the estimator which delivery governs.
+
+## Shadow audits and proposal wording
+
+Verify the signed mutual NDA and confirm scope before clearing the intake hold. In Margin Shield, edit a conflict, Division 01 trap or exclusion to add proposal wording. Saving resets approval. Confirm the proposed basis with the estimator, then recheck its source pages. Open the RFI pack and inspect **Bid Proposal Exclusions & Qualifications** before signing. If a qualification would make the report illegible, consolidate the wording and compile again. Never add guessed rates or quantities.

@@ -46,7 +46,7 @@ Mapping is an object such as `{"SOG_CY":"C12","REBAR_TONS":"C24"}`. Inspection r
 | GET /projects/{id}/jobs | Staff | Array of type, status, progress, metrics and error |
 | POST /projects/{id}/action/{verb} | Staff | Revision and verb-specific fields below. Returns updated detail |
 | POST /projects/{id}/deliver | QA engineer | Same body as deliver action. Returns sealed project after all checks pass |
-| GET /projects/{id}/rfi | Staff or released client | columns, numbered rows and copyable email. Only approved grounded requests |
+| GET /projects/{id}/rfi | Staff or released client | columns, numbered rows, copyable email and an exclusions array. Only approved grounded requests |
 | GET /projects/{id}/rfi.pdf | Staff or released client | 307 to short-lived private branded PDF |
 | POST /projects/{id}/share | Released client | Empty object. Returns token and expires. Replaces prior grant. Build the URL as the web origin plus `/share#` and the token |
 | POST /projects/{id}/share/revoke | Released client | Empty object. Returns revoked=true. Future reads return 404 |
@@ -62,7 +62,7 @@ Always include the latest integer revision. Refetch before retrying a 409.
 | retry | Failed intake only |
 | sheet | index, number, title, scale, calibrated, relevant, note |
 | schedule | index, mark, shape, length, width, depth, rebar. For creation use index -1 and sheet_id |
-| risk | To decide use id and decision approved or dismissed. For creation or edit use optional id, title, severity, category, rfi, description, impact and citations. Each citation has file ID, physical page starting at 1, section and quote |
+| risk | To decide use id and decision approved or dismissed. For creation or edit use optional id, optional qualification (420 characters), title, severity, category, rfi, description, impact and citations. Each citation has file ID, physical page starting at 1, section and quote |
 | upload | Optional waste and lap percentages. Recalculates from the confirmed current export |
 | compile | template UUID and no_findings review if no active items remain |
 | deliver | checks array of eight true booleans, calibration_reference_grid with a named reference, equals sign and dimension, optional final_notes |
@@ -72,3 +72,21 @@ Always include the latest integer revision. Refetch before retrying a 409.
 401 requires reauthentication. 403 indicates an invalid origin or role. 404 includes foreign project IDs, unavailable files and invalid or expired share links. 409 signals a stale revision or locked project. 422 covers malformed inputs and failed release checks. Validation responses have detail as a string or field-error list. The normalized API includes code on domain value errors, such as FormulaOverwriteGuardError or ImperialParseError. 429 signals a rate limit. 503 indicates an unavailable dependency. Inspect the job state after an interrupted request before resubmitting.
 
 The disposable backend uses the same page routes and a narrower API. Vercel wraps it at `/api/demo?route=<encoded path>` for demo-only GET or POST calls. Login uses account aliases. Project creation, preview, template mapping, template dry-run and the upload action use multipart form data. The demo uses the deliver action and returns temporary files directly. The hosted adapter limits training uploads to 4 MB per request in the UI. Allow for earlier eviction of any demo workspace. A missing browser session returns 401. A missing workspace part returns 410. A compressed workspace over 16 MiB returns 413. Use a private window for a fresh workspace. Local-only GET /sample/{key} serves synthetic training files. Production disables this adapter. Never send a bid through the sandbox.
+
+## Account-free shadow audit
+
+Use the engine routes below through the web proxy at `/service`. The public page is `/shadow-audit`. The public sample download is `GET /samples/Apex-Deliverables.zip` on the web origin. It requires no login or lead form.
+
+A contact includes name, role, company, email, project, local due time in ISO format without an offset, zone (`EST`, `CST`, `MST`, `PST`), bids (`1–4`, `5–10`, `11–20`, `20+`), boolean sitework and mandatory boolean nda. The zone selects a US region with daylight saving rules. The acknowledgment alone cannot authorize engineering review.
+
+| Route | Access | Contract |
+|---|---|---|
+| POST /shadow/prepare | Public, production engine | Send contact and files with category, filename and byte size. Include one DRAWINGS and one SPEC_BOOK PDF, optional ADDENDUM PDFs and up to one CLIENT_TEMPLATE workbook. Up to 24 files, 500 MiB per PDF, 25 MiB per workbook and 1 GiB total. Returns a single-use token and ordered grants. PUT each file with its returned headers within 15 minutes. |
+| POST /shadow/confirm | Holder of the preparation token | Send token within 30 minutes. Consumes the grant before checking sizes, types and contents and copying to private storage. On failure, prepare again. Creates an isolated company and intake project, a locked owner and an outbox message for each recipient. Returns id, status, zone, target, awaiting_nda and a signed status token. |
+| POST /shadow/submit | Isolated demo only | Multipart contact JSON plus files named by category. Same receipt format. No mail or engineering work. Use the same demo browser and a maximum of 4 MiB combined. |
+| POST /shadow/status | Holder of status token | Send token from the fragment of `/shadow-audit/status#…`. Returns receipt fields excluding the token, files and personal data. Valid for 30 days on the production engine. The training session may expire sooner. |
+| POST /projects/{id}/action/confirm-nda | Staff in the project organization | After confirming the signed agreement and scope send current revision and signed=true. Queues document processing and records the reviewer. Downloads remain locked until then. |
+
+Invalid fields return 422. An invalid, expired or reused grant returns 404. Rate limits return 429. A pending NDA blocks downloads with 403 and processing actions with 409. Do not record bearer tokens in access logs.
+
+Proposal wording is generated only from approved and grounded conflicts, Division 01 traps and scope gaps. Editing resets review. The response includes numbered qualifications and source references. Both the one-page risk report and RFI attachment use the same generator. The optional benchmark runs locally using decimal subtraction and division. Zero baselines display N/A for relative change.

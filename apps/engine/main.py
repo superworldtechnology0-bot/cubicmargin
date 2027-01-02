@@ -37,6 +37,7 @@ from .models import (
     Template,
     ident,
 )
+from .shadow import router as intake_routes
 from .worker import enqueue, start
 
 ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3000").rstrip("/")
@@ -63,7 +64,7 @@ async def lifespan(app):
                 raise RuntimeError("Use a database role subject to tenant policies")
             if (
                 await con.scalar(sa.text("select version_num from alembic_version"))
-                != "0004"
+                != "0005"
             ):
                 raise RuntimeError("Run migrations before accepting bids")
             if not await con.scalar(
@@ -80,6 +81,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(routes)
+app.include_router(intake_routes)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ORIGINS,
@@ -174,15 +176,15 @@ async def lead(body: Lead, req: Request):
         wf.notify(
             db,
             os.environ["CM_NOTIFY"],
-            "New 48-hour bid request",
+            "New pre-construction consultation",
             " · ".join(body.model_dump().values()),
             "/workbench",
         )
         wf.notify(
             db,
             body.email,
-            "Bid test request received",
-            "We received your Division 03 bid test request. Our team will confirm scope and arrange secure intake.",
+            "Consultation requested",
+            "We received your Division 03 consultation request. Our team will confirm scope and arrange secure intake.",
             "/login",
         )
         await db.commit()
@@ -331,8 +333,7 @@ async def create(b: Intake, ctx=Depends(auth)):
     db, u, org = ctx
     if u.role != "CLIENT_USER":
         raise HTTPException(403, "Client access required")
-    if not await one(db, Template, id=str(b.template)):
-        raise HTTPException(404, "Template not found")
+    await wf.accessible_template(db, str(b.template))
     if b.zone not in ZONES:
         raise ValueError("Choose a US timezone")
     local = b.due.replace(tzinfo=ZoneInfo(ZONES[b.zone]))
@@ -494,11 +495,13 @@ async def download(id: UUID, key: str, ctx=Depends(auth)):
     db, u, org = ctx
     p = await wf.project(db, id)
     rows = await wf.files(db, p)
+    if p.shadow_intake.get("awaiting_nda"):
+        raise HTTPException(403, "Signed mutual NDA required")
     links: dict[str, tuple[str, str | None]] = {
         f.id: (f.r2_key, None) for f in rows if f.file_category in wf.INPUTS
     }
     if u.role != "CLIENT_USER":
-        t = await one(db, Template, id=p.client_template_id)
+        t = await wf.accessible_template(db, p.client_template_id)
         links["template"] = (t.r2_file_key, "Template.xlsx")
         for f in rows:
             if f.file_category in wf.REVIEW:
@@ -562,7 +565,16 @@ async def action(
         raise ValueError("Compile and complete all eight QA checks")
     if b.get("revision") != p.revision:
         raise HTTPException(409, "Project changed. Reload before reviewing.")
-    if verb == "retry" and p.error_message and p.status == "INTAKE":
+    if p.shadow_intake.get("awaiting_nda"):
+        if verb != "confirm-nda" or b.get("signed") is not True or p.status != "INTAKE":
+            raise HTTPException(
+                409, "Confirm the signed mutual NDA and scope before review"
+            )
+        p.shadow_intake = {**p.shadow_intake, "awaiting_nda": False}
+        audit(db, p, u.id, "MUTUAL_NDA_CONFIRMED")
+        enqueue(db, p)
+        tasks.add_task(start, org.id, p.id)
+    elif verb == "retry" and p.error_message and p.status == "INTAKE":
         enqueue(db, p)
         tasks.add_task(start, org.id, p.id)
     elif p.status in ("PROCESSING_AI", "INTAKE"):
@@ -689,9 +701,9 @@ class TemplateChoice(BaseModel):
 async def inspect_quantities(id: UUID, b: TemplateChoice, ctx=Depends(staff)):
     db, _, org = ctx
     p = await wf.project(db, id)
-    t = await one(db, Template, id=str(b.template))
-    if not t:
-        raise HTTPException(404, "Template not found")
+    if p.shadow_intake.get("awaiting_nda"):
+        raise HTTPException(403, "Signed mutual NDA required")
+    t = await wf.accessible_template(db, str(b.template))
     raw = await asyncio.to_thread(store.get, org.id, t.r2_file_key)
     cfg = t.mapping_config_json
     return await asyncio.to_thread(

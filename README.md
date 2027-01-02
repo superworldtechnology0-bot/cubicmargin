@@ -13,6 +13,18 @@ Every delivery contains three core files and one RFI appendix in a single ZIP.
 
 The contractor supplies all pricing. [Download synthetic inputs](public/samples/Apex-Test-Bid.zip) and [inspect an example delivery](public/samples/Apex-Deliverables.zip). Use only synthetic documents in the public Vercel sandbox. Its data, share links and identities are temporary. Its form validates input without sending email.
 
+## Shadow audit
+
+[Open intake](http://localhost:3000/shadow-audit) to request a $0 audit of one upcoming US commercial concrete bid. The offer is for qualifying teams bidding at least five jobs a month. Lower-volume teams can still submit for review. The public [Apex ZIP](public/samples/Apex-Deliverables.zip) downloads immediately without contact information. The Vercel demo accepts at most 4 MB of synthetic documents and offers a temporary status view without email or processing.
+
+The production intake always creates a fresh isolated workspace. Operations must verify the contractor, scope and signed mutual NDA before starting review. See the [launch procedure](docs/DEPLOYMENT_RUNBOOK.md) and the [account-free API](docs/API_REFERENCE.md#account-free-shadow-audit). A tracking link grants status access only.
+
+In Margin Shield, edit proposal qualifications before approval. Open the RFI pack to copy approved, verified language for the proposal letter. The risk and RFI PDFs include the same qualifications. On a delivered project or executive view, expand the benchmark to compare verified quantities with an estimate. Entries remain in browser memory only.
+
+## Interface components
+
+Run `npx shadcn@latest mcp init --client codex` for Codex setup instructions. The project registry aliases live in `components.json`. The homepage uses Aceternity Bento Grid, Magic UI Scroll Progress and shadcn controls in `apps/web/components/ui`. The site and blueprint views are illustrative. The numerical sample comes from Apex. Keep the UI import alias at `@/lib/utils` when adding components.
+
 ## Five-minute local walkthrough
 
 Use Docker Compose v2 with BuildKit, Git and OpenSSL. Start in the repository root. First-time image downloads can take longer. These commands create a fresh local configuration only if one is absent.
@@ -73,11 +85,12 @@ export DATABASE_URL_UNPOOLED="$DATABASE_URL" REDIS_URL=redis://127.0.0.1:6391/0
 export S3_ENDPOINT=http://127.0.0.1:9010 S3_BUCKET=cubicmargin AWS_DEFAULT_REGION=us-east-1
 export CM_BROWSER_AUTH="$(mktemp -d)/accounts"
 PYTHONPATH=. .venv/bin/python tests/system.py
+PYTHONPATH=. .venv/bin/python tests/shadow_system.py
 docker compose exec -T postgres psql -U concrete -d cubicmargin < tests/database_guard.sql
 APP_URL=http://localhost:3000 .venv/bin/python tests/workflow.py
 ```
 
-For the lightweight seeded demo use fresh shells with the Compose services stopped. Run `npm run api` and `npm run dev` in separate terminals with the default demo configuration. Choose a fictional account at `/login`. Run `.venv/bin/python tests/workflow.py` with Playwright installed. Avoid inherited production credentials in any local process.
+For the lightweight seeded demo use fresh shells with the Compose services stopped. Run `npm run api` and `npm run dev` in separate terminals with the default demo configuration. Choose a fictional account at `/login`. With Playwright installed, run `.venv/bin/python tests/workflow.py` for the end-to-end bid and `.venv/bin/python tests/landing.py` for the public intake, navigation, and responsive layout checks. Set `CM_CAPTURE` to an output directory to keep screenshots. Avoid inherited production credentials in any local process.
 
 ### Browser release checks
 

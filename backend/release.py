@@ -15,6 +15,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, TableStyle
 
 from .compiler import FormulaOverwriteGuardError, validate, workbook
+from .proposal import exclusions
 
 RFI_FILE = "04 Pre-Bid RFIs.pdf"
 TTL = 7 * 86400
@@ -212,7 +213,12 @@ def pack(d):
         )
     if not rows:
         email.append("No approved clarification requests.")
-    return dict(rows=rows, columns=labels, email="\n".join(email + ["Thank you."]))
+    return dict(
+        rows=rows,
+        columns=labels,
+        exclusions=exclusions(d),
+        email="\n".join(email + ["Thank you."]),
+    )
 
 
 def rfi_pdf(d):
@@ -278,7 +284,29 @@ def rfi_pdf(d):
             ]
         )
     )
-    doc.build([t], onFirstPage=header, onLaterPages=header)
+    story = [t]
+    if data["exclusions"]:
+        story.append(
+            Paragraph(
+                "Bid Proposal Exclusions &amp; Qualifications",
+                ParagraphStyle(
+                    "heading",
+                    fontName="Helvetica-Bold",
+                    fontSize=13,
+                    spaceBefore=20,
+                    spaceAfter=10,
+                    keepWithNext=True,
+                ),
+            )
+        )
+        story.extend(
+            Paragraph(
+                escape(s),
+                ParagraphStyle("qualification", fontSize=9, leading=13, spaceAfter=6),
+            )
+            for s in data["exclusions"]
+        )
+    doc.build(story, onFirstPage=header, onLaterPages=header)
     return buf.getvalue()
 
 
