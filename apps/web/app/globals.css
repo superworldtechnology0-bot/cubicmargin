@@ -207,8 +207,6 @@
     font-size: 13px;
   }
 }
-@media (max-width: 1023px) {
-}
 @media (max-width: 640px) {
   .panel {
     padding: 15px;
@@ -264,8 +262,7 @@ code,
 code,
 .mono,
 time,
-kbd,
-progress {
+kbd {
   font-family: var(--jet), monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -301,8 +298,7 @@ button,
 a,
 .tag,
 .panel,
-.table-scroll,
-progress {
+.table-scroll {
   transition:
     color 0.2s,
     border-color 0.2s,
@@ -457,26 +453,8 @@ select:focus-visible {
   border-color: #1d4ed8;
 }
 .tabular-nums,
-[role="progressbar"],
-progress {
+[role="progressbar"] {
   font-variant-numeric: tabular-nums;
-}
-progress {
-  appearance: none;
-  border-radius: 999px;
-  overflow: hidden;
-  background: #e2e8f0;
-}
-progress::-webkit-progress-bar {
-  background: #e2e8f0;
-}
-progress::-webkit-progress-value {
-  background: #1d4ed8;
-  border-radius: 999px;
-  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-progress::-moz-progress-bar {
-  background: #1d4ed8;
 }
 @media (min-width: 1024px) {
   .workspace-nav {

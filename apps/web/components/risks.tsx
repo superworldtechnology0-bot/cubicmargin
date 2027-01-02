@@ -1,4 +1,6 @@
 "use client";
+import { Badge as StatusBadge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Choice, Option } from "@/components/choice";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -19,21 +21,21 @@ export function Finding({
   return (
     <div className="grid gap-3 min-w-0">
       <div className="flex flex-wrap gap-2">
-        <span
+        <StatusBadge
+          variant="status"
           className={
-            "tag " +
-            (r.severity === "CRITICAL"
+            r.severity === "CRITICAL"
               ? "critical"
               : r.severity === "HIGH"
                 ? "warn"
-                : "")
+                : ""
           }
         >
           {r.severity} · {r.category}
-        </span>
-        <span className={"tag " + (r.verified ? "ok" : "warn")}>
+        </StatusBadge>
+        <StatusBadge variant="status" className={r.verified ? "ok" : "warn"}>
           {r.verified ? "Verified" : "Verify citation"}
-        </span>
+        </StatusBadge>
         {jump && <span className="over self-center">{r.state}</span>}
       </div>
       <h3 className="text-base">{r.title}</h3>
@@ -149,7 +151,7 @@ export function Log({ p }: { p: Project }) {
           </article>
         ))}
         {!rows.length && (
-          <div className="panel col-span-full between">
+          <Card variant="panel" className="col-span-full between">
             <p className="muted">
               {p.risks.length
                 ? "No matching findings."
@@ -168,7 +170,7 @@ export function Log({ p }: { p: Project }) {
                 Clear filters
               </Button>
             )}
-          </div>
+          </Card>
         )}
       </div>
     </div>

@@ -1,4 +1,15 @@
 "use client";
+import { Badge as StatusBadge } from "@/components/ui/badge";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -165,9 +176,12 @@ export function Preview() {
               key={tag}
               className="grid items-center gap-3 border-b last:border-0 p-5 md:px-7 md:grid-cols-[180px_1fr_170px]"
             >
-              <span className={"tag w-fit " + (i ? "warn" : "critical")}>
+              <StatusBadge
+                variant="status"
+                className={"w-fit " + (i ? "warn" : "critical")}
+              >
                 {tag}
-              </span>
+              </StatusBadge>
               <div>
                 <strong className="font-semibold">{title}</strong>
                 <p className="muted mt-1">
@@ -194,17 +208,17 @@ export function Preview() {
           ))}
         </TabsContent>
         <TabsContent value="excel" className="overflow-auto">
-          <table className="mobile-grid">
-            <thead>
-              <tr>
+          <Table className="mobile-grid">
+            <TableHeader>
+              <TableRow>
                 {["CSI", "Scope", "Source", "Quantity", "Mapped cell"].map(
                   (t) => (
-                    <th key={t}>{t}</th>
+                    <TableHead key={t}>{t}</TableHead>
                   ),
                 )}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {[
                 [
                   "03 30 00",
@@ -228,9 +242,9 @@ export function Preview() {
                   "C24",
                 ],
               ].map((r) => (
-                <tr key={r[0]}>
+                <TableRow key={r[0]}>
                   {r.map((v, i) => (
-                    <td
+                    <TableCell
                       className="mono"
                       data-label={
                         ["CSI", "Scope", "Source", "Quantity", "Mapped cell"][i]
@@ -238,35 +252,39 @@ export function Preview() {
                       key={v}
                     >
                       {v}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-          <span className="tag ok m-5">Formulas intact</span>
+            </TableBody>
+          </Table>
+          <StatusBadge variant="status" className="ok m-5">
+            Formulas intact
+          </StatusBadge>
         </TabsContent>
         <TabsContent value="plans">
-          <table>
-            <tbody>
+          <Table>
+            <TableBody>
               {["S0.01", "S1.01", "S1.02", "S2.01", "S3.01", "S4.01"].map(
                 (n, i) => (
-                  <tr key={n}>
-                    <td>
+                  <TableRow key={n}>
+                    <TableCell>
                       <code>{n}</code>
-                    </td>
-                    <td>
-                      <span className="tag">
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge variant="status">
                         {i === 4 ? "RASTER" : "VECTOR"}
-                      </span>
-                    </td>
-                    <td>Calibrated Grid: A-B = 28′-0″</td>
-                  </tr>
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>Calibrated Grid: A-B = 28′-0″</TableCell>
+                  </TableRow>
                 ),
               )}
-            </tbody>
-          </table>
-          <span className="tag ok m-5">8/8 Senior Civil QA Checks Passed</span>
+            </TableBody>
+          </Table>
+          <StatusBadge variant="status" className="ok m-5">
+            8/8 Senior Civil QA Checks Passed
+          </StatusBadge>
         </TabsContent>
       </Tabs>
     </div>
@@ -283,7 +301,7 @@ export function LeadForm() {
   } = useForm<Lead>({ resolver: zodResolver(lead) });
   if (sent)
     return (
-      <div role="status" tabIndex={-1} id="lead-result" className="panel">
+      <Card variant="panel" role="status" tabIndex={-1} id="lead-result">
         <CheckCircle2 className="text-emerald-700 size-8 mb-4" />
         <h3>{temporary ? "Demo form validated" : "Consultation requested"}</h3>
         <p className="muted mt-2">
@@ -291,7 +309,7 @@ export function LeadForm() {
             ? "No request was sent or saved. Use the client portal to try the sample bid."
             : "Your bid deadline and contact details have been recorded."}
         </p>
-      </div>
+      </Card>
     );
   return (
     <form
@@ -324,7 +342,7 @@ export function LeadForm() {
       )}
       {(["name", "company", "email", "bids", "due", "software"] as const).map(
         (k, i) => (
-          <label key={k}>
+          <Label nested key={k}>
             {
               [
                 "Name & title",
@@ -371,7 +389,7 @@ export function LeadForm() {
             {errors[k] && (
               <span className="text-xs text-red-700">{errors[k]?.message}</span>
             )}
-          </label>
+          </Label>
         ),
       )}
       {errors.root && (

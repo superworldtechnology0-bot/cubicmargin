@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 type Shape = "form" | "rows" | "summary" | "workbench";
 export function Loading({
   label = "Opening workspace…",
@@ -22,7 +23,7 @@ export function Loading({
         {kind === "summary" && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div className="panel h-28" key={i} />
+              <Card variant="panel" className="h-28" key={i} />
             ))}
           </div>
         )}

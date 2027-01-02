@@ -1,4 +1,6 @@
 "use client";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
 import { Loading } from "@/components/loading";
@@ -37,7 +39,7 @@ export default function Login() {
         <div className="mb-8 flex justify-center">
           <Logo />
         </div>
-        <div className="panel grid gap-5 md:p-8">
+        <Card variant="panel" className="grid gap-5 md:p-8">
           <div>
             <div className="eyebrow mb-2">
               Commercial concrete · Division 03
@@ -96,7 +98,7 @@ export default function Login() {
               }}
             >
               {data.organization && (
-                <label>
+                <Label nested>
                   Organization
                   <Input
                     name="organization"
@@ -104,13 +106,13 @@ export default function Login() {
                     autoComplete="organization"
                     required
                   />
-                </label>
+                </Label>
               )}
-              <label>
+              <Label nested>
                 {data.organization ? "Work email" : "Account"}
                 <Input name="account" autoComplete="username" required />
-              </label>
-              <label>
+              </Label>
+              <Label nested>
                 Password
                 <Input
                   type="password"
@@ -118,7 +120,7 @@ export default function Login() {
                   autoComplete="current-password"
                   required
                 />
-              </label>
+              </Label>
               <Button disabled={busy}>Sign in</Button>
             </form>
           )}
@@ -127,7 +129,7 @@ export default function Login() {
               {issue}
             </p>
           )}
-        </div>
+        </Card>
       </div>
     </main>
   );

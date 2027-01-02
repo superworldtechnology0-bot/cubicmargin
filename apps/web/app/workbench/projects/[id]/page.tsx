@@ -1,4 +1,8 @@
 "use client";
+import { Card } from "@/components/ui/card";
+import { Badge as StatusBadge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
 import { Choice, Option } from "@/components/choice";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -65,7 +69,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
   const [edit, set] = useState(s);
   const locked = p.status === "DELIVERED";
   return (
-    <div className="panel stack gap-3">
+    <Card variant="panel" className="stack gap-3">
       <div className="between">
         <Button
           variant="ghost"
@@ -75,9 +79,12 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
         >
           {s.number} · p. {s.page}
         </Button>
-        <span className={"tag " + (s.type === "RASTER" ? "warn" : "")}>
+        <StatusBadge
+          variant="status"
+          className={s.type === "RASTER" ? "warn" : ""}
+        >
           {s.type}
-        </span>
+        </StatusBadge>
         <a
           href={fileUrl(p.id, s.split)}
           target="_blank"
@@ -99,18 +106,18 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
         className="grid grid-cols-2 gap-2 sm:grid-cols-[.8fr_1.45fr_1fr]"
       >
         {(["number", "title", "scale"] as const).map((k, n) => (
-          <label key={k}>
+          <Label nested key={k}>
             {["Sheet #", "Title", "Scale"][n]}
             <Input
               className={n === 1 ? "" : "mono"}
               value={edit[k]}
               onChange={(e) => set({ ...edit, [k]: e.target.value })}
             />
-          </label>
+          </Label>
         ))}
       </fieldset>
       {p.direct && (
-        <label>
+        <Label nested>
           Calibration note
           <Input
             value={edit.note || ""}
@@ -118,7 +125,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
             onChange={(e) => set({ ...edit, note: e.target.value })}
             placeholder="Known grid or dimension"
           />
-        </label>
+        </Label>
       )}
       {s.vertical && (
         <a
@@ -131,7 +138,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
       )}
       <div className="between">
         {(["relevant", "calibrated"] as const).map((k, n) => (
-          <label key={k} className="side">
+          <Label nested key={k} className="side">
             <Checkbox
               disabled={locked}
               checked={edit[k]}
@@ -140,7 +147,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
               }
             />
             {n ? "Scale calibrated" : "In scope"}
-          </label>
+          </Label>
         ))}
         {!locked && (
           <Button
@@ -152,7 +159,7 @@ function SheetRow({ s, i, p, act, jump }: Props & { s: Sheet; i: number }) {
           </Button>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
 function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
@@ -199,20 +206,20 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
             else say("Review all fields before saving.");
           }}
         >
-          <label>
+          <Label nested>
             Finding
             <Textarea name="title" required rows={2} defaultValue={r?.title} />
-          </label>
+          </Label>
           <div className="grid grid-cols-2 gap-3">
-            <label>
+            <Label nested>
               Severity
               <Choice name="severity" defaultValue={r?.severity}>
                 {["CRITICAL", "HIGH", "MEDIUM", "INFO"].map((s) => (
                   <Option key={s}>{s}</Option>
                 ))}
               </Choice>
-            </label>
-            <label>
+            </Label>
+            <Label nested>
               Category
               <Choice name="category" defaultValue={r?.category || "PARAMETER"}>
                 {[
@@ -225,22 +232,22 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                   <Option key={v}>{v}</Option>
                 ))}
               </Choice>
-            </label>
+            </Label>
           </div>
           {p.direct && (
             <>
-              <label>
+              <Label nested>
                 Scope impact
                 <Input name="impact" defaultValue={r?.impact} maxLength={500} />
-              </label>
-              <label>
+              </Label>
+              <Label nested>
                 Requirement or revision
                 <Textarea
                   name="description"
                   defaultValue={r?.description}
                   maxLength={800}
                 />
-              </label>
+              </Label>
             </>
           )}
           {sources.map((c, i) => {
@@ -248,7 +255,7 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
               change(sources.map((s, j) => (i === j ? { ...s, ...delta } : s)));
             return (
               <div className="bg-slate-50 p-3 rounded-lg stack gap-2" key={i}>
-                <label>
+                <Label nested>
                   Source PDF
                   <Choice
                     value={c.file}
@@ -260,9 +267,9 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                       </Option>
                     ))}
                   </Choice>
-                </label>
+                </Label>
                 <div className="grid grid-cols-[2fr_1fr] gap-3">
-                  <label>
+                  <Label nested>
                     CSI or sheet #
                     <Input
                       required
@@ -270,8 +277,8 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                       value={c.section}
                       onChange={(e) => update({ section: e.target.value })}
                     />
-                  </label>
-                  <label>
+                  </Label>
+                  <Label nested>
                     Page
                     <Input
                       type="number"
@@ -280,16 +287,16 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
                       required
                       onChange={(e) => update({ page: Number(e.target.value) })}
                     />
-                  </label>
+                  </Label>
                 </div>
-                <label>
+                <Label nested>
                   Verbatim quote
                   <Textarea
                     required
                     value={c.quote}
                     onChange={(e) => update({ quote: e.target.value })}
                   />
-                </label>
+                </Label>
                 {sources.length > 1 && (
                   <Button
                     variant="ghost"
@@ -311,11 +318,11 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
           >
             Add another citation
           </Button>
-          <label>
+          <Label nested>
             Draft RFI
             <Textarea required name="rfi" defaultValue={r?.rfi} />
-          </label>
-          <label>
+          </Label>
+          <Label nested>
             Proposal qualification (optional)
             <Textarea
               name="qualification"
@@ -323,7 +330,7 @@ function RiskDialog({ p, act, r }: { p: Project; act: Action; r?: Risk }) {
               defaultValue={r?.qualification}
               placeholder="Leave blank for standard wording. Applies to conflicts, Division 01 traps and scope gaps."
             />
-          </label>
+          </Label>
           {issue && <p className="error">{issue}</p>}
           <Button>Save &amp; verify citations</Button>
         </form>
@@ -415,18 +422,18 @@ function Shield({ p, act, jump }: Props) {
         )}
       </div>
       <div className="table-scroll">
-        <table>
+        <Table>
           <caption className="p-3 text-sm text-left font-semibold">
             Spec parameter matrix
           </caption>
-          <tbody>
+          <TableBody>
             {p.risks.map((r) => (
-              <tr key={r.id}>
-                <td className="p-2! text-xs">
+              <TableRow key={r.id}>
+                <TableCell className="p-2! text-xs">
                   <span className="over">{r.category}</span>
                   <p className="mt-1 font-medium break-words">{r.title}</p>
-                </td>
-                <td className="p-2!">
+                </TableCell>
+                <TableCell className="p-2!">
                   <Button
                     variant="ghost"
                     size="plain"
@@ -435,12 +442,12 @@ function Shield({ p, act, jump }: Props) {
                   >
                     {r.citations[0].section}
                   </Button>
-                </td>
-                <td className="p-2! text-xs!">{r.state}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="p-2! text-xs!">{r.state}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {!p.risks.length && (
         <p className="note">
@@ -530,7 +537,7 @@ function ScheduleRow({
         className="grid grid-cols-2 gap-3 sm:grid-cols-3"
       >
         {i === -1 && p.direct && (
-          <label>
+          <Label nested>
             Source sheet
             <Choice
               value={row.sheet_id || ""}
@@ -543,9 +550,9 @@ function ScheduleRow({
                 </Option>
               ))}
             </Choice>
-          </label>
+          </Label>
         )}
-        <label>
+        <Label nested>
           Shape
           <Choice
             value={row.shape}
@@ -565,16 +572,16 @@ function ScheduleRow({
               <Option key={k}>{k}</Option>
             ))}
           </Choice>
-        </label>
+        </Label>
         {(["mark", "length", "width", "depth", "rebar"] as const).map((k) => (
-          <label key={k} className="capitalize">
+          <Label nested key={k} className="capitalize">
             {k === "width" && row.shape === "Round pier" ? "Diameter" : k}
             <Input
               className="mono"
               value={row[k]}
               onChange={(e) => set({ ...row, [k]: e.target.value })}
             />
-          </label>
+          </Label>
         ))}
       </fieldset>
       {error && <p className="error">{error.message}</p>}
@@ -649,7 +656,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         </p>
         {!locked && (
           <>
-            <label>
+            <Label nested>
               Markup export (.csv or .xfdf) {p.export && "· Loaded"}
               <Input
                 type="file"
@@ -657,8 +664,8 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                 accept=".csv,.xfdf"
                 className="block w-full file:text-primary file:mr-2"
               />
-            </label>
-            <label>
+            </Label>
+            <Label nested>
               Marked-up PDF {p.marked && "· Loaded"}
               <Input
                 type="file"
@@ -666,9 +673,9 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                 accept=".pdf"
                 className="block w-full file:text-primary file:mr-2"
               />
-            </label>
+            </Label>
             {!!p.impacts?.length && (
-              <label>
+              <Label nested>
                 Measurement revision
                 <Choice
                   name="revision_label"
@@ -685,10 +692,10 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                   Import a complete revised export to compare with Rev 0.
                   Replacing Rev 0 clears prior comparisons.
                 </span>
-              </label>
+              </Label>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <label>
+              <Label nested>
                 Concrete waste %
                 <Input
                   type="number"
@@ -699,8 +706,8 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                   placeholder={p.direct ? "5 slabs / 3 walls" : undefined}
                   defaultValue={p.waste || (p.direct ? "" : "0")}
                 />
-              </label>
-              <label>
+              </Label>
+              <Label nested>
                 Bar lap % (LF only)
                 <Input
                   type="number"
@@ -710,7 +717,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                   name="lap"
                   defaultValue={p.lap || (p.direct ? "12" : "0")}
                 />
-              </label>
+              </Label>
             </div>
             <Button variant="outline">Upload &amp; recalculate</Button>
           </>
@@ -733,7 +740,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         </div>
       </form>
       {p.roll && (
-        <div className="panel stack">
+        <Card variant="panel" className="stack">
           <h3>Imperial quantity rollup</h3>
           {Object.entries(p.roll.totals).map(([k, v]) => (
             <div className="between mono text-sm border-b pb-2" key={k}>
@@ -748,10 +755,10 @@ function Compile({ p, act }: { p: Project; act: Action }) {
               {t}
             </p>
           ))}
-        </div>
+        </Card>
       )}
-      <div className="panel stack">
-        <label>
+      <Card variant="panel" className="stack">
+        <Label nested>
           Client Excel template
           <Choice
             value={id}
@@ -766,7 +773,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
                 </Option>
               ))}
           </Choice>
-        </label>
+        </Label>
         <a
           className="link text-xs"
           download="Template.xlsx"
@@ -776,10 +783,10 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         </a>
         <DryTable value={dry.data} error={dry.error} />
         {empty && (
-          <label>
+          <Label nested>
             No-findings review
             <Textarea value={review} onChange={(e) => write(e.target.value)} />
-          </label>
+          </Label>
         )}
         {!ok && (
           <p className="note">
@@ -806,7 +813,9 @@ function Compile({ p, act }: { p: Project; act: Action }) {
         )}
         {p.formula && (
           <>
-            <span className="tag ok w-fit">Formulas intact</span>
+            <StatusBadge variant="status" className="ok w-fit">
+              Formulas intact
+            </StatusBadge>
             <div className="side text-sm">
               <a className="link" href={fileUrl(p.id, "excel")}>
                 Review Excel
@@ -817,7 +826,7 @@ function Compile({ p, act }: { p: Project; act: Action }) {
             </div>
           </>
         )}
-      </div>
+      </Card>
       <RFIs p={p} />
     </div>
   );
@@ -864,7 +873,7 @@ function Sign({
     /^.+?=\s*\S/.test(grid);
   if (p.status === "DELIVERED")
     return (
-      <div className="panel stack">
+      <Card variant="panel" className="stack">
         <h2 className="side text-emerald-700">
           <CheckCircle2 />
           Delivered
@@ -874,16 +883,16 @@ function Sign({
         <a className="link" href={fileUrl(p.id, "bundle")}>
           Download ZIP bundle
         </a>
-      </div>
+      </Card>
     );
   return (
-    <div className="panel stack">
+    <Card variant="panel" className="stack">
       <h2>8-point QA sign-off</h2>
       <p className="muted">
         Signing as {user?.name}. Editing project inputs invalidates the compiled
         files.
       </p>
-      <label>
+      <Label nested>
         Calibration reference grid
         <Input
           placeholder={"S1.01 Grid A-B = 28'-0\""}
@@ -891,9 +900,9 @@ function Sign({
           value={grid}
           onChange={(e) => set(e.target.value)}
         />
-      </label>
+      </Label>
       {data?.checks.map((v, i) => (
-        <label key={v} className="side pb-3 border-b">
+        <Label nested key={v} className="side pb-3 border-b">
           <Checkbox
             checked={checks[i]}
             onCheckedChange={(checked) =>
@@ -901,7 +910,7 @@ function Sign({
             }
           />
           <code className="text-xs text-slate-500">0{i + 1}</code> {v}
-        </label>
+        </Label>
       ))}
       {p.direct && user?.role !== "QA_ENGINEER" && (
         <p className="note">A senior QA engineer must sign this bid.</p>
@@ -924,7 +933,7 @@ function Sign({
         {pass ? <FileCheck2 /> : <Lock />}Sign &amp; deliver ·{" "}
         {checks.filter(Boolean).length}/8
       </Button>
-    </div>
+    </Card>
   );
 }
 function Workspace({ p }: { p: Project }) {
@@ -1156,7 +1165,7 @@ export default function Page() {
   const cache = useQueryClient();
   if (p?.awaiting_nda)
     return (
-      <div className="wrap-app panel stack">
+      <Card variant="panel" className="wrap-app stack">
         <h1>{p.title}</h1>
         <p>
           Files are locked until both parties execute the mutual NDA and confirm
@@ -1178,11 +1187,11 @@ export default function Page() {
         >
           Confirm signed NDA and start audit
         </Button>
-      </div>
+      </Card>
     );
   if (p?.error && p.direct)
     return (
-      <div className="wrap-app panel stack">
+      <Card variant="panel" className="wrap-app stack">
         <p role="alert">{p.error}</p>
         <Button
           onClick={async () => {
@@ -1199,7 +1208,7 @@ export default function Page() {
         >
           Retry indexing
         </Button>
-      </div>
+      </Card>
     );
   if (!p?.sheets && !error && !p?.error)
     return (
@@ -1216,9 +1225,9 @@ export default function Page() {
     );
   if (!p?.sheets)
     return (
-      <div className="wrap-app panel">
+      <Card variant="panel" className="wrap-app">
         {error?.message || p?.error || "Indexing bid documents…"}
-      </div>
+      </Card>
     );
   return <Workspace key={p.id} p={p} />;
 }

@@ -1,4 +1,6 @@
 "use client";
+import { Badge as StatusBadge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Benchmark } from "@/components/benchmark";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -63,19 +65,19 @@ export default function Executive() {
     <main className="wrap-app max-w-4xl! stack">
       <div className="between mb-6">
         <Logo />
-        <span className="tag side">
+        <StatusBadge variant="status" className="side">
           <LockKeyhole size={12} />
           Read-only · Executive review
-        </span>
+        </StatusBadge>
       </div>
       {failed ? (
-        <div className="panel stack">
+        <Card variant="panel" className="stack">
           <h1>Review unavailable</h1>
           <p>
             This link may have expired or been revoked. Ask your estimator for a
             current link.
           </p>
-        </div>
+        </Card>
       ) : !d ? (
         <Loading kind="summary" label="Checking review access…" />
       ) : (
@@ -100,13 +102,15 @@ export default function Executive() {
               .filter((r) => r.severity === "CRITICAL" || r.severity === "HIGH")
               .map((r) => r.title)}
           />
-          <div className="panel stack">
+          <Card variant="panel" className="stack">
             <div className="between">
               <h3 className="side text-emerald-700">
                 <ShieldCheck />
                 QA sign-off certificate
               </h3>
-              <span className="tag ok">8/8 checks complete</span>
+              <StatusBadge variant="status" className="ok">
+                8/8 checks complete
+              </StatusBadge>
             </div>
             <div className="between">
               <strong>{d.signer}</strong>
@@ -117,16 +121,17 @@ export default function Executive() {
                 })}
               </time>
             </div>
-          </div>
+          </Card>
           <h2 className="mt-4">Margin Shield risk log</h2>
           {!d.risks.length && (
             <p className="panel">No outstanding risks after review.</p>
           )}
           {d.risks.map((r, i) => (
             <article className="panel stack" key={i}>
-              <span
+              <StatusBadge
+                variant="status"
                 className={
-                  "tag w-fit " +
+                  "w-fit " +
                   (r.severity === "CRITICAL"
                     ? "critical"
                     : r.severity === "HIGH"
@@ -135,7 +140,7 @@ export default function Executive() {
                 }
               >
                 {r.severity}
-              </span>
+              </StatusBadge>
               <h3>{r.title}</h3>
               {r.sources.map((s, j) => (
                 <div key={j} className="border-l-2 border-blue-200 pl-4">

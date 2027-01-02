@@ -1,4 +1,6 @@
 "use client";
+import { Card } from "@/components/ui/card";
+import { Badge as StatusBadge } from "@/components/ui/badge";
 import { Benchmark } from "@/components/benchmark";
 import { Impacts, Readiness, RFIs, Share } from "@/components/release";
 import { Loading } from "@/components/loading";
@@ -53,7 +55,7 @@ export default function Center() {
         </ol>
       )}
       {!done ? (
-        <div className="panel">
+        <Card variant="panel">
           <h2>Bid package received</h2>
           <p className="muted mt-2">
             {p.error ||
@@ -66,7 +68,7 @@ export default function Center() {
               </a>
             ))}
           </div>
-        </div>
+        </Card>
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -76,7 +78,7 @@ export default function Center() {
               "Total rebar",
               "Risks caught",
             ].map((t, i) => (
-              <div className="panel" key={t}>
+              <Card variant="panel" key={t}>
                 <div className="muted">{t}</div>
                 <div className="mono text-lg lg:text-2xl font-semibold mt-3">
                   {[...p.roll!.kpi, p.risks.length][i]}{" "}
@@ -84,7 +86,7 @@ export default function Center() {
                     {["CY", "SFCA", "TONS", ""][i]}
                   </span>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
           <div className="mt-5">
@@ -101,11 +103,13 @@ export default function Center() {
                 .map((r) => r.title)}
             />
           </div>
-          <div className="panel my-5">
+          <Card variant="panel" className="my-5">
             <div className="side text-emerald-700 text-sm font-semibold">
               <ShieldCheck />
               <span>Signed by {p.signer}</span>
-              <span className="tag ok">8/8 checks complete</span>
+              <StatusBadge variant="status" className="ok">
+                8/8 checks complete
+              </StatusBadge>
               <code className="text-slate-600">{p.grid}</code>
               {p.signed && (
                 <time className="text-xs text-slate-500 sm:ml-auto">
@@ -132,7 +136,7 @@ export default function Center() {
                 </Button>
               ))}
             </div>
-          </div>
+          </Card>
           <RFIs p={p} />
           <Share p={p} />
           <Log p={p} />

@@ -1,4 +1,15 @@
 "use client";
+import { Card } from "@/components/ui/card";
+import { Badge as StatusBadge } from "@/components/ui/badge";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
 import { Choice, Option } from "@/components/choice";
 
 import { flash } from "./release";
@@ -34,12 +45,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const client = data.role === "CLIENT_USER";
   if (qa === client)
     return (
-      <div className="panel wrap-app">
+      <Card variant="panel" className="wrap-app">
         This workspace requires a different role.{" "}
         <Link className="link" href="/login">
           Switch account
         </Link>
-      </div>
+      </Card>
     );
   return (
     <>
@@ -108,12 +119,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 }
 export function Badge({ value }: { value: string }) {
   return (
-    <span
+    <StatusBadge
+      variant="status"
       title={value}
-      className={"tag status-badge " + (value === "DELIVERED" ? "ok" : "")}
+      className={"status-badge " + (value === "DELIVERED" ? "ok" : "")}
     >
       {names[steps.indexOf(value)] ?? value}
-    </span>
+    </StatusBadge>
   );
 }
 const zones: Record<string, string> = {
@@ -197,7 +209,7 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
       ) : !rows ? (
         <Loading kind="rows" label="Loading bids…" />
       ) : !rows.length ? (
-        <div className="panel stack justify-items-start">
+        <Card variant="panel" className="stack justify-items-start">
           <p>
             No bids in this view.{" "}
             {qa
@@ -215,27 +227,29 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
               Show all bids
             </Button>
           )}
-        </div>
+        </Card>
       ) : (
         <div className="table-scroll bid-table">
-          <table>
-            <thead className="max-lg:hidden">
-              <tr>
-                <th>Project</th>
-                <th>Bid deadline</th>
-                <th>Status</th>
-                <th>{qa ? "Assigned QA engineer" : "Civil QA"}</th>
-                {qa && <th>AI indexing</th>}
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody className="max-lg:grid">
+          <Table>
+            <TableHeader className="max-lg:hidden">
+              <TableRow>
+                <TableHead>Project</TableHead>
+                <TableHead>Bid deadline</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>
+                  {qa ? "Assigned QA engineer" : "Civil QA"}
+                </TableHead>
+                {qa && <TableHead>AI indexing</TableHead>}
+                <TableHead>Details</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="max-lg:grid">
               {rows.map((p) => (
-                <tr
+                <TableRow
                   key={p.id}
                   className="hover:bg-slate-50 max-lg:grid max-lg:gap-3 max-lg:p-5 max-lg:border-b max-lg:[&>td]:border-none max-lg:[&>td]:p-0"
                 >
-                  <td>
+                  <TableCell>
                     <Link
                       className="font-semibold text-base hover:text-primary"
                       href={route + "/projects/" + p.id}
@@ -246,42 +260,42 @@ export function Dashboard({ qa = false }: { qa?: boolean }) {
                       {qa ? p.org + " · " : ""}
                       {p.location}
                     </div>
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     <Deadline p={p} />
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     <Badge value={p.status} />
-                  </td>
-                  <td>
+                  </TableCell>
+                  <TableCell>
                     <span className="side font-sans">
                       <ClipboardCheck size={16} className="text-primary" />
                       {p.engineer}
                     </span>
-                  </td>
+                  </TableCell>
                   {qa && (
-                    <td>
-                      <progress
+                    <TableCell>
+                      <Progress
                         aria-label="AI progress"
-                        className="w-16 mr-2 h-2 accent-blue-700"
+                        className="inline-block align-middle w-16 mr-2 h-2"
                         value={p.progress}
                         max={100}
                       />
                       {p.progress}%
-                    </td>
+                    </TableCell>
                   )}
-                  <td>
+                  <TableCell>
                     <Link
                       className="link font-sans"
                       href={route + "/projects/" + p.id}
                     >
                       Open <ArrowUpRight size={16} />
                     </Link>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

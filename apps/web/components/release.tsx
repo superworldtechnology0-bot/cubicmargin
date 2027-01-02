@@ -1,4 +1,15 @@
 "use client";
+import { Progress } from "@/components/ui/progress";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
+import { Badge as StatusBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -101,30 +112,27 @@ export function Readiness({ p, checks }: { p: Project; checks?: number }) {
           </div>
         ))}
       </div>
-      <div
-        role="progressbar"
+      <Progress
         aria-label="Bid-day readiness"
-        aria-valuenow={score}
-        className="h-1 rounded bg-slate-100 overflow-hidden"
-      >
-        <div
-          className={
-            "h-full transition-all duration-300 " +
-            (score === 100 ? "bg-emerald-600" : "bg-primary")
-          }
-          style={{ width: score + "%" }}
-        />
-      </div>
+        value={score}
+        className={
+          "h-1 bg-slate-100 " +
+          (score === 100
+            ? "[&_[data-slot=progress-indicator]]:bg-emerald-600"
+            : "")
+        }
+      />
       {p.status === "PROCESSING_AI" && (
         <div className="stack">
           <span className="muted">
             Indexing plans and checking specifications ·{" "}
             <code>{p.progress}%</code>
           </span>
-          <progress
-            className="w-full accent-blue-700"
+          <Progress
+            aria-label="Indexing plans and specifications"
+            className="w-full"
             value={p.progress}
-            max="100"
+            max={100}
           />
         </div>
       )}
@@ -202,7 +210,7 @@ export function RFIs({ p }: { p: Project }) {
     enabled: opened,
   });
   return (
-    <div className="panel stack my-4">
+    <Card variant="panel" className="stack my-4">
       <div className="between">
         <div>
           <h3>Pre-bid RFIs</h3>
@@ -261,7 +269,7 @@ export function RFIs({ p }: { p: Project }) {
         ) : (
           <div className="h-20 rounded-lg bg-slate-100 animate-pulse" />
         ))}
-    </div>
+    </Card>
   );
 }
 export function Share({ p }: { p: Project }) {
@@ -366,46 +374,46 @@ export function DryTable({
     <div className="grid min-w-0 gap-3">
       <h3>Excel dry-run</h3>
       <div className="table-scroll">
-        <table className="mobile-grid">
-          <thead>
-            <tr>
-              <th>Target</th>
-              <th>Before → Quantity</th>
-              <th>Protection</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="mobile-grid">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Target</TableHead>
+              <TableHead>Before → Quantity</TableHead>
+              <TableHead>Protection</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {value.rows.map((r) => (
-              <tr key={r.code}>
-                <td data-label="Target">
+              <TableRow key={r.code}>
+                <TableCell data-label="Target">
                   <code>
                     {r.sheet}!{r.cell}
                   </code>
                   <div className="over">{r.code}</div>
-                </td>
-                <td data-label="Before → Qty" className="break-all">
+                </TableCell>
+                <TableCell data-label="Before → Qty" className="break-all">
                   <code>
                     {r.before || "Blank"} → {r.after ?? "Pending"}
                   </code>
-                </td>
-                <td data-label="Protection">
-                  <span
+                </TableCell>
+                <TableCell data-label="Protection">
+                  <StatusBadge
+                    variant="status"
                     className={
-                      "tag " +
-                      (r.state.startsWith("SAFE")
+                      r.state.startsWith("SAFE")
                         ? "ok"
                         : r.state.startsWith("SHEET")
                           ? "warn"
-                          : "critical")
+                          : "critical"
                     }
                   >
                     {r.state}
-                  </span>
-                </td>
-              </tr>
+                  </StatusBadge>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {value.issues.map((v) => (
         <p key={v} className="error">

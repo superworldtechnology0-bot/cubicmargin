@@ -1,4 +1,14 @@
 "use client";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
 import { Choice, Option } from "@/components/choice";
 import { Input } from "@/components/ui/input";
 
@@ -83,16 +93,16 @@ export default function Templates() {
           }
         }}
       >
-        <div className="panel stack">
-          <label>
+        <Card variant="panel" className="stack">
+          <Label nested>
             Client organization
             <Choice name="org" required>
               {tools?.clients.map((c) => (
                 <Option key={c}>{c}</Option>
               ))}
             </Choice>
-          </label>
-          <label>
+          </Label>
+          <Label nested>
             Excel workbook (.xlsx)
             <Input
               type="file"
@@ -131,11 +141,11 @@ export default function Templates() {
                 }
               }}
             />
-          </label>
+          </Label>
           <Meter value={progress} />
           {preview && (
             <>
-              <label>
+              <Label nested>
                 Worksheet
                 <Choice
                   name="sheet"
@@ -149,8 +159,8 @@ export default function Templates() {
                     <Option key={k}>{k}</Option>
                   ))}
                 </Choice>
-              </label>
-              <label>
+              </Label>
+              <Label nested>
                 Quantity key
                 <Choice
                   value={active}
@@ -161,8 +171,8 @@ export default function Templates() {
                     <Option key={k}>{k}</Option>
                   ))}
                 </Choice>
-              </label>
-              <label>
+              </Label>
+              <Label nested>
                 Target cell
                 <Input
                   className="mono"
@@ -172,7 +182,7 @@ export default function Templates() {
                     map({ ...mapping, [active]: e.target.value.toUpperCase() })
                   }
                 />
-              </label>
+              </Label>
               {Object.entries(mapping).map(([k, v]) => (
                 <div key={k} className="between">
                   <code className="text-xs">
@@ -206,7 +216,7 @@ export default function Templates() {
           )}
           {error && <p className="error">{error}</p>}
           {success && <p className="note">{success}</p>}
-        </div>
+        </Card>
         {preview ? (
           <div className="stack">
             {Object.keys(mapping).length > 0 && (
@@ -221,23 +231,27 @@ export default function Templates() {
               tabIndex={0}
               aria-label="Worksheet preview"
             >
-              <table className="mono text-xs">
-                <thead className="sticky top-0">
-                  <tr>
-                    <th />{" "}
+              <Table className="mono text-xs">
+                <TableHeader className="sticky top-0">
+                  <TableRow>
+                    <TableHead />{" "}
                     {preview.sheets[sheet][0]?.map((_, i) => (
-                      <th key={i}>{String.fromCharCode(65 + i)}</th>
+                      <TableHead key={i}>
+                        {String.fromCharCode(65 + i)}
+                      </TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {preview.sheets[sheet].map((row, i) => (
-                    <tr key={i}>
-                      <th className="p-2 sticky left-0">{i + 1}</th>
+                    <TableRow key={i}>
+                      <TableHead className="p-2 sticky left-0">
+                        {i + 1}
+                      </TableHead>
                       {row.map((cell, j) => {
                         const ref = String.fromCharCode(65 + j) + (i + 1);
                         return (
-                          <td key={j} className="p-0! border">
+                          <TableCell key={j} className="p-0! border">
                             <Button
                               variant="ghost"
                               size="plain"
@@ -255,17 +269,17 @@ export default function Templates() {
                             >
                               {cell || " "}
                             </Button>
-                          </td>
+                          </TableCell>
                         );
                       })}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         ) : (
-          <div className="panel">
+          <Card variant="panel">
             <h2>Mapped workbooks</h2>
             {!templates && (
               <div
@@ -290,7 +304,7 @@ export default function Templates() {
                 </code>
               </div>
             ))}
-          </div>
+          </Card>
         )}
       </form>
     </div>

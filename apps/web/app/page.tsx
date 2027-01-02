@@ -1,3 +1,11 @@
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
 import Link from "next/link";
 import Image from "next/image";
 import { SiteHero, Reveal, Structure } from "@/components/site-hero";
@@ -136,26 +144,26 @@ function Label({ children }: { children: string }) {
 function Matrix({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <div className="table-scroll">
-      <table className="mobile-grid">
-        <thead>
-          <tr>
+      <Table className="mobile-grid">
+        <TableHeader>
+          <TableRow>
             {head.map((x) => (
-              <th key={x}>{x}</th>
+              <TableHead key={x}>{x}</TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row[0]}>
+            <TableRow key={row[0]}>
               {row.map((x, i) => (
-                <td data-label={head[i]} key={i}>
+                <TableCell data-label={head[i]} key={i}>
                   {x}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

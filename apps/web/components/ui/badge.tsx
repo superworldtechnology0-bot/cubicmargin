@@ -30,15 +30,20 @@ function Badge({
   variant = "default",
   asChild = false,
   ...props
-}: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+}: React.ComponentProps<"span"> & {
+  variant?: VariantProps<typeof badgeVariants>["variant"] | "status";
+  asChild?: boolean;
+}) {
   const Comp = asChild ? Slot.Root : "span";
 
   return (
     <Comp
       data-slot="badge"
       data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
+      className={cn(
+        variant === "status" ? "tag" : badgeVariants({ variant }),
+        className,
+      )}
       {...props}
     />
   );

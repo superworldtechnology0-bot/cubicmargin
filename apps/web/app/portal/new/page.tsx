@@ -1,4 +1,5 @@
 "use client";
+import { Label } from "@/components/ui/label";
 import { Choice, Option } from "@/components/choice";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,7 +20,10 @@ function Drop({ name, title }: { name: string; title: string }) {
   const { data: person } = useData<Person>("/me");
   const [files, set] = useState<string[]>([]);
   return (
-    <label className="relative grid place-items-center content-center gap-2 min-h-44 p-5 rounded-xl border border-dashed border-blue-300 text-center bg-blue-50/40 cursor-pointer hover:bg-blue-50 focus-within:ring-2">
+    <Label
+      nested
+      className="relative grid place-items-center content-center gap-2 min-h-44 p-5 rounded-xl border border-dashed border-blue-300 text-center bg-blue-50/40 cursor-pointer hover:bg-blue-50 focus-within:ring-2"
+    >
       <UploadCloud className="text-primary" />
       {title}
       <span className="muted text-xs break-all">
@@ -42,7 +46,7 @@ function Drop({ name, title }: { name: string; title: string }) {
           set(Array.from(e.target.files ?? []).map((f) => f.name))
         }
       />
-    </label>
+    </Label>
   );
 }
 export default function Intake() {
@@ -107,28 +111,28 @@ export default function Intake() {
           <h2>Project details</h2>
           <div className="mt-6 grid sm:grid-cols-2 gap-5">
             {["title", "gc", "location"].map((key, i) => (
-              <label key={key}>
+              <Label nested key={key}>
                 {["Project title", "General contractor", "Project location"][i]}
                 <Input required name={key} maxLength={125} />
-              </label>
+              </Label>
             ))}
-            <label>
+            <Label nested>
               Trade
               <Input readOnly value="CSI Div 03 - Commercial Concrete" />
-            </label>
-            <label>
+            </Label>
+            <Label nested>
               Bid due date & time
               <Input name="due" type="datetime-local" required />
-            </label>
-            <label>
+            </Label>
+            <Label nested>
               US time zone
               <Choice name="zone" defaultValue="CST">
                 {["EST", "CST", "MST", "PST"].map((v) => (
                   <Option key={v}>{v}</Option>
                 ))}
               </Choice>
-            </label>
-            <label className="sm:col-span-2">
+            </Label>
+            <Label nested className="sm:col-span-2">
               Client Excel template
               <Choice
                 name="template"
@@ -151,11 +155,11 @@ export default function Intake() {
                   </Option>
                 ))}
               </Choice>
-            </label>
-            <label className="sm:col-span-2">
+            </Label>
+            <Label nested className="sm:col-span-2">
               Scope notes & exclusions
               <Textarea name="notes" rows={3} maxLength={350} />
-            </label>
+            </Label>
           </div>
         </div>
         <div hidden={stage !== 2}>
